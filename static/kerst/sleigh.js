@@ -398,6 +398,7 @@
             vx: speedX * 0.4 + Math.cos(away) * push, vy: Math.sin(away) * push - 0.08 };
           svg.classList.add('crashed');
           crashSound(cx);
+          document.dispatchEvent(new CustomEvent('card:sleigh-hit', { detail: { x: cx, y: cy } }));
           for (let i = 0; i < 26; i++) {
             sparkle(now, cx + rand(-size * 0.3, size * 0.3), cy + rand(-20, 20) * s * 3,
               rand(600, 1300), rand(-40, 40), rand(1, 2.6));
@@ -443,6 +444,14 @@
   }
 
   function schedule([a, b]) { setTimeout(pass, rand(a, b)); }
+
+  // invaders.js: after a game over the sleigh comes back; when the game is on again it stays away
+  document.addEventListener('card:sleigh-return', () => {
+    if (!retired) return;
+    retired = false;
+    if (!flying) schedule(FIRST_MS);
+  });
+  document.addEventListener('card:sleigh-retire', () => { retired = true; });
 
   window.CardSleigh = { fly: pass, hoHoHo: () => hoHoHo(root.clientWidth / 2), renderHo };   // to try them right away
   schedule(FIRST_MS);

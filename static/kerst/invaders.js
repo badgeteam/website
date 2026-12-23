@@ -29,8 +29,14 @@
           '.XXXXXXXXX.', '..X.X.X.X..', 'X.X.....X.X'],
       ],
     },
+    clawd: {            // rare: the orange Claude robot, little arms out, shuffling its feet
+      points: 50000, weight: 0.04, step: 210, colour: '#e8875f', frames: [
+        ['..XXXXXXX..', '..X.XXX.X..', '..XXXXXXX..', 'XXXXXXXXXXX', '..XXXXXXX..', '..X.X.X.X..', '..X.X.X.X..'],
+        ['..XXXXXXX..', '..X.XXX.X..', 'XXXXXXXXXXX', '..XXXXXXX..', '..XXXXXXX..', '..X.X.X.X..', '.X..X.X..X.'],
+      ],
+    },
     chomper: {          // big, slow, all teeth
-      points: 1000, weight: 0.5, step: 330, frames: [
+      points: 1000, weight: 0.46, step: 330, frames: [
         ['.X........X.', '..X......X..', '..XXXXXXXX..', '.XXXXXXXXXX.', 'XX.XX..XX.XX',
           'XXXXXXXXXXXX', 'XX.X.XX.X.XX', '...XX..XX...'],
         ['X..........X', '.X........X.', '..XXXXXXXX..', '.XXXXXXXXXX.', 'XX.XX..XX.XX',
@@ -138,7 +144,8 @@
     const A = audio();
     if (!A) return;
     const ctx = A.context, t = ctx.currentTime + 0.12, out = A.voice(x);
-    const notes = points >= 10000 ? [523, 659, 784, 1047, 1319] : points >= 5000 ? [523, 659, 784, 1047] : [440, 659];
+    const notes = points >= 50000 ? [523, 659, 784, 1047, 784, 1047, 1319, 1568, 2093]
+      : points >= 10000 ? [523, 659, 784, 1047, 1319] : points >= 5000 ? [523, 659, 784, 1047] : [440, 659];
     notes.forEach((f, i) => {
       const o = ctx.createOscillator(), g = ctx.createGain(), at = t + i * 0.055;
       o.type = 'square';
@@ -198,6 +205,10 @@
   // ---- the invaders ---------------------------------------------------------------
   const alive = [];
   let px = 4, running = false, spawnTimer = 0, started = false;
+  // 'game': hits score, an invader on the snow is game over (the sleigh stays away).
+  // 'relaxed' (after a game over): the sleigh flies again, invaders just drift in and fade
+  // out on the snow, until an invader or the sleigh is hit and the game is on again.
+  let mode = 'off';
 
   function size() { px = Math.max(3, Math.min(6, Math.round(Math.min(root.clientWidth, root.clientHeight) / 150))); }
 
@@ -207,12 +218,12 @@
     return ['chomper', TYPES.chomper];
   }
 
-  function spawn() {
+  function spawn(force) {
     spawnTimer = setTimeout(spawn, rand(...SPAWN_MS));
     if (document.hidden || alive.length >= MAX_ALIVE) return;
     size();
-    const [name, type] = chooseType();
-    const colour = pick(COLOURS);
+    const [name, type] = TYPES[force] ? [force, TYPES[force]] : chooseType();
+    const colour = type.colour || pick(COLOURS);
     const { svg, path } = sprite(type.frames[0], colour, px);
     const w = type.frames[0][0].length * px, h = type.frames[0].length * px;
     const el = document.createElement('div');
@@ -259,13 +270,17 @@
       const ang = rand(0, Math.PI * 2), sp = rand(80, 260);
       debris.push({ el: bit, x: cx, y: cy, vx: Math.cos(ang) * sp, vy: Math.sin(ang) * sp - 80, born: performance.now(), life: rand(500, 900) });
     }
-    // and the points, floating up
+    popPoints(cx, cy, a.type.points, a.colour);
+  }
+
+  // the points, floating up from where they were won
+  function popPoints(x, y, points, colour) {
     const pop = document.createElement('div');
     pop.className = 'score-pop';
-    const t = text(`+${a.type.points}`);
-    pop.innerHTML = `<svg viewBox="0 0 ${t.w} 7" width="${t.w * 2}" height="14" shape-rendering="crispEdges"><path d="${t.d}" fill="${a.colour}"/></svg>`;
-    pop.style.left = `${cx - t.w}px`;
-    pop.style.top = `${cy - 7}px`;
+    const t = text(`+${points}`);
+    pop.innerHTML = `<svg viewBox="0 0 ${t.w} 7" width="${t.w * 2}" height="14" shape-rendering="crispEdges"><path d="${t.d}" fill="${colour}"/></svg>`;
+    pop.style.left = `${x - t.w}px`;
+    pop.style.top = `${y - 7}px`;
     layer.appendChild(pop);
     setTimeout(() => pop.remove(), 1100);
   }
@@ -282,7 +297,7 @@
     for (let i = alive.length - 1; i >= 0; i--) {
       const a = alive[i];
       if (over) break;                                  // frozen while it is game over
-      if (moonHit(a)) { alive.splice(i, 1); explode(a); continue; }
+      if (moonHit(a)) { alive.splice(i, 1); explode(a); if (mode === 'relaxed') play(); continue; }
       if (now < a.nextStep) continue;
       // moves in jerky steps, flipping between its two frames
       a.frame ^= 1;
@@ -300,7 +315,12 @@
         a.nextStep = now + a.type.step * (1 - 0.55 * low);
       }
       place(a);
-      if (a.y + a.h >= ground) { gameOver(a); break; }
+      if (a.y + a.h >= ground) {
+        if (mode === 'game') { gameOver(a); break; }
+        alive.splice(i, 1);                           // relaxed: it just fades away
+        a.el.classList.add('fading');
+        setTimeout(() => a.el.remove(), 900);
+      }
     }
     for (let i = debris.length - 1; i >= 0; i--) {
       const b = debris[i], age = (now - b.born) / b.life;
@@ -391,17 +411,44 @@
       score = 0; shown = 0;
       if (scoreBox) { scoreBox.remove(); scoreBox = null; }
       over = false;
+      relax();
       spawnTimer = setTimeout(spawn, rand(3000, 5000));
     }, POP_AFTER_MS + BACK_AFTER_MS);
   }
 
-  function begin() {
-    if (started) return;
-    started = true;
-    spawnTimer = setTimeout(spawn, rand(1500, 3500));
+  // the game is on: from the sleigh crash (card:sleigh-gone), or a hit while relaxed
+  const announce = (on) => document.dispatchEvent(new CustomEvent('card:game', { detail: { on } }));
+  function play() {
+    mode = 'game';
+    announce(true);   // music.js: the 8-bit version
+    document.dispatchEvent(new CustomEvent('card:sleigh-retire'));
+    if (!started) { started = true; spawnTimer = setTimeout(spawn, rand(1500, 3500)); }
   }
+  let wasRelaxed = false;   // once relaxed mode has been reached, the sleigh is worth points
+  function relax() {
+    mode = 'relaxed';
+    wasRelaxed = true;
+    announce(false);
+    document.dispatchEvent(new CustomEvent('card:sleigh-return'));
+  }
+  const begin = play;
+  const SLEIGH_POINTS = 10000;
+  document.addEventListener('card:sleigh-hit', (e) => {
+    if (!wasRelaxed) return;
+    const { x, y } = e.detail || {};
+    addScore(SLEIGH_POINTS);
+    scoreSound(x || root.clientWidth / 2, SLEIGH_POINTS);
+    popPoints(x || root.clientWidth / 2, y || 80, SLEIGH_POINTS, '#ffe600');
+  });
   document.addEventListener('card:sleigh-gone', begin);
   window.CardInvaders = {
-    get active() { return started; },   // invaders mode: the moon flies through the tree (moon.js)
-    begin, spawn: () => { begin(); clearTimeout(spawnTimer); spawn(); }, gameOver: () => alive[0] && gameOver(alive[0]) };
+    get active() { return mode === 'game'; },   // the moon flies through the tree then (moon.js)
+    get mode() { return mode; },
+    // for trying it out: put the invaders down on the snow (they land at their next step)
+    sink: () => alive.forEach((a) => { if (a.phase !== 'drop') a.y = groundY() - a.h + 1; }),
+    begin,
+    // for trying it out; kind: zipper, cyclops, chomper or clawd
+    spawn: (kind) => { if (mode === 'off') begin(); clearTimeout(spawnTimer); spawn(kind); },
+    gameOver: () => alive[0] && gameOver(alive[0]),
+  };
 })();

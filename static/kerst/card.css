@@ -153,6 +153,7 @@ html.moon-grab, html.moon-grab * { cursor: grabbing !important; user-select: non
 .game-over.leaving { opacity: 0; transition: opacity 0.5s; }
 @keyframes game-over-blink { 0%, 60% { fill: #ff2a2a; } 61%, 100% { fill: #ffffff; } }
 .invader.landed svg { animation: invader-boom 0.5s steps(1) infinite; }
+.invader.fading { opacity: 0; transition: opacity 0.8s steps(4); }
 /* game over: the moon pops out of existence, and later fades back in */
 .moon.is-gone { opacity: 0 !important; transition: none; }
 .moon.is-returning { animation: moon-return 1.2s ease-out; }
