@@ -1,5 +1,6 @@
 // Badge.Team Christmas card 2027: the moon burns out the "Merry Christmas" neon.
-// A letter the moon touches sparks and flickers, then goes dark like a dead tube.
+// A letter the moon touches sparks and flickers, then goes dark like a dead tube;
+// after a while it sputters back on.
 // moon.js calls window.CardNeon.moon() while the moon moves. Built by gen_card.py
 // from src/neon.js.
 (() => {
@@ -12,6 +13,8 @@
 
   const CARD_H = 1500;
   const FLICKER_MS = 950;      // sparking before the tube dies (matches the CSS animation)
+  const RELIGHT_MS = [18000, 36000];   // how long a letter stays dark
+  const WARMUP_MS = 1400;       // its flicker back on (matches the CSS animation)
   const SPARKS = 16;           // per burst; a second, smaller burst follows mid-flicker
   const GRAVITY = 1300;        // card px/s^2
   const STREAK = 0.03;         // streak length: seconds of flight
@@ -67,11 +70,25 @@
     const sy = hits.reduce((s, p) => s + p[1], 0) / hits.length;
     const x = (sx - b.left) / k, y = (sy - b.top) / k;
     const vx = (m.vx / k) * 0.08, vy = (m.vy / k) * 0.08;
-    if (reduced && reduced.matches) { g.classList.add('dead'); return; }
+    if (reduced && reduced.matches) { die(g); return; }
     g.classList.add('sparking');
     burst(x, y, SPARKS, vx, vy);
     setTimeout(() => burst(x, y, SPARKS / 2, 0, 0), FLICKER_MS * 0.45);
-    setTimeout(() => { g.classList.remove('sparking'); g.classList.add('dead'); }, FLICKER_MS);
+    setTimeout(() => { g.classList.remove('sparking'); die(g); }, FLICKER_MS);
+  }
+
+  function die(g) {
+    g.classList.add('dead');
+    const wait = RELIGHT_MS[0] + Math.random() * (RELIGHT_MS[1] - RELIGHT_MS[0]);
+    setTimeout(() => relight(g), wait);
+  }
+
+  // the tube sputters back on; it can be hit again once it is fully lit
+  function relight(g) {
+    g.classList.remove('dead');
+    if (reduced && reduced.matches) { lit.add(g); return; }
+    g.classList.add('relighting');
+    setTimeout(() => { g.classList.remove('relighting'); lit.add(g); }, WARMUP_MS);
   }
 
   function start() {

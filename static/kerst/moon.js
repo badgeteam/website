@@ -1,6 +1,7 @@
 // Badge.Team Christmas card 2027: the moon is a ball you can grab and throw.
 // It bends the tree and knocks snow off it (tree.js, window.CardTree) and burns out
-// the neon letters it hits (neon.js, window.CardNeon).
+// the neon letters it hits (neon.js, window.CardNeon). Dragged back to its spot in the
+// sky and let go there, it snaps home and becomes a disco ball (disco.js, window.CardDisco).
 // Built by gen_card.py from src/moon.js.
 (() => {
   'use strict';
@@ -15,9 +16,16 @@
   const BOUNCE = 0.72;      // energy kept on each bounce
   const ROLL_DRAG = 0.35;   // fraction of rolling speed kept per second on the ground
   const MAX_SPEED = 5000;   // px/s
+  const AWAY = 2.5;         // moon radii from its spot that count as having left it
+  const SNAP_RADIUS = 1.6;  // let go within this many radii of its spot...
+  const SNAP_SPEED = 0.15;  // ...moving slower than this (viewport heights/s): it snaps home
+  const SNAP_MS = 380;
 
   let r = 0, x = 0, y = 0, vx = 0, vy = 0, angle = 0;
   let free = false;         // false: pinned to its spot on the card
+  let hx = 0, hy = 0;       // that spot, in screen px
+  let away = false;         // has left its spot since it was last there
+  let snapping = null;      // the running snap-home animation
   let drag = null, running = false, last = 0;
   let suppressClick = false; // a grab must not also click what is under the moon
 
@@ -39,14 +47,16 @@
     const scale = b.height / CARD_H;
     r = MOON_R * scale;
     moon.style.width = moon.style.height = `${IMG * scale}px`;
+    hx = b.left + MOON_X * scale;
+    hy = b.top + MOON_Y * scale;
     if (free) clamp();
-    else { x = b.left + MOON_X * scale; y = b.top + MOON_Y * scale; }
+    else if (!snapping) { x = hx; y = hy; }
     draw();
     if (free) start();
   }
 
   function start() {
-    if (free && !drag && !running) { running = true; last = performance.now(); requestAnimationFrame(step); }
+    if (free && !drag && !snapping && !running) { running = true; last = performance.now(); requestAnimationFrame(step); }
   }
 
   // Let the tree push the moon (and the moon the tree). Returns true when it moved the moon.
@@ -62,7 +72,7 @@
   function step(now) {
     const dt = Math.min(0.032, (now - last) / 1000);
     last = now;
-    if (drag) { running = false; return; }
+    if (drag || snapping) { running = false; return; }
 
     const floor = H() - r, right = W() - r;
     vy += GRAVITY * H() * dt;
@@ -81,10 +91,41 @@
       vx *= Math.pow(ROLL_DRAG, dt);
     }
     angle += (vx * dt) / r;   // roll
+    noteAway();
     draw();
 
     if (!hit && onGround && vy === 0 && Math.abs(vx) < 3) { running = false; return; }
     requestAnimationFrame(step);
+  }
+
+  function noteAway() {
+    if (Math.hypot(x - hx, y - hy) > r * AWAY) away = true;
+  }
+
+  // glide back into the sky, then party
+  function snapHome() {
+    const token = {}, fx = x, fy = y, t0 = performance.now();
+    snapping = token;
+    free = false; vx = vy = 0; running = false;
+    const tick = (now) => {
+      if (snapping !== token) return;              // grabbed again on the way
+      const t = Math.min(1, (now - t0) / SNAP_MS), e = 1 - Math.pow(1 - t, 3);
+      x = fx + (hx - fx) * e;
+      y = fy + (hy - fy) * e;
+      draw();
+      if (t < 1) { requestAnimationFrame(tick); return; }
+      snapping = null;
+      away = false;
+      layout();
+      if (window.CardDisco) {
+        window.CardDisco.start({
+          where: () => ({ x, y, r }),
+          spin: (da) => { angle += da; draw(); },
+          fade: (o) => { moon.style.opacity = o >= 1 ? '' : String(o); },
+        });
+      }
+    };
+    requestAnimationFrame(tick);
   }
 
   const onDisc = (e) => Math.hypot(e.clientX - x, e.clientY - y) <= r * 1.15;
@@ -95,6 +136,8 @@
     if (drag || !e.isPrimary || !onDisc(e)) return;
     if (e.target instanceof Element && e.target.closest('.badge-zoom, .badge-backdrop')) return;
     e.preventDefault();
+    snapping = null;
+    if (window.CardDisco) window.CardDisco.stop();   // a disco ball turns back into the moon
     free = true;
     vx = vy = 0;
     suppressClick = true;
@@ -111,6 +154,7 @@
     x = e.clientX + drag.dx;
     y = e.clientY + drag.dy;
     clamp();
+    noteAway();
     vx = (x - px) / dt; vy = (y - py) / dt;   // for the tree only; the throw uses hist
     drag.t = e.timeStamp;
     drag.hist.push([e.clientX, e.clientY, e.timeStamp]);
@@ -133,6 +177,11 @@
     }
     drag = null;
     root.classList.remove('moon-grab');
+    // brought back to its spot and let go gently (not thrown): it snaps home
+    if (away && Math.hypot(vx, vy) < SNAP_SPEED * H() && Math.hypot(x - hx, y - hy) < r * SNAP_RADIUS) {
+      snapHome();
+      return;
+    }
     start();
   }
   addEventListener('pointerup', release);
@@ -150,7 +199,7 @@
   // double-click / double-tap the moon to hang it back in the sky
   addEventListener('dblclick', (e) => {
     if (!onDisc(e)) return;
-    free = false; vx = vy = 0; angle = 0; running = false;
+    free = false; vx = vy = 0; angle = 0; running = false; away = false; snapping = null;
     layout();
   });
 
