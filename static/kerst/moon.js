@@ -28,6 +28,7 @@
   let snapping = null;      // the running snap-home animation
   let drag = null, running = false, last = 0;
   let suppressClick = false; // a grab must not also click what is under the moon
+  let gone = false;          // popped out of existence (game over, invaders.js)
 
   const W = () => root.clientWidth;
   const H = () => root.clientHeight;
@@ -62,7 +63,8 @@
   // Let the tree push the moon (and the moon the tree). Returns true when it moved the moon.
   function hitTree(dt, dragging) {
     if (window.CardNeon) window.CardNeon.moon({ x, y, r, vx, vy });
-    if (!window.CardTree) return false;
+    // in invaders mode the tree lets the moon through, so it can reach the aliens
+    if (!window.CardTree || (window.CardInvaders && window.CardInvaders.active)) return false;
     const m = { x, y, r, vx, vy, dt, dragging };
     if (!window.CardTree.moon(m)) return false;
     x = m.x; y = m.y; vx = m.vx; vy = m.vy;
@@ -79,13 +81,14 @@
     x += vx * dt;
     y += vy * dt;
 
-    if (x < r)      { x = r;     vx =  Math.abs(vx) * BOUNCE; }
-    if (x > right)  { x = right; vx = -Math.abs(vx) * BOUNCE; }
-    if (y < r)      { y = r;     vy =  Math.abs(vy) * BOUNCE; }
+    if (x < r)      { blip(Math.abs(vx), 'side', 0); x = r;     vx =  Math.abs(vx) * BOUNCE; }
+    if (x > right)  { blip(Math.abs(vx), 'side', W()); x = right; vx = -Math.abs(vx) * BOUNCE; }
+    if (y < r)      { blip(Math.abs(vy), 'top', x); y = r;     vy =  Math.abs(vy) * BOUNCE; }
     const hit = hitTree(dt, false);
     const onGround = y >= floor;
     if (onGround) {
       y = floor;
+      if (vy > 0) blip(vy, 'floor', x);
       vy = -Math.abs(vy) * BOUNCE;
       if (Math.abs(vy) < GRAVITY * H() * 0.06) vy = 0;   // settle instead of buzzing
       vx *= Math.pow(ROLL_DRAG, dt);
@@ -128,12 +131,40 @@
     requestAnimationFrame(tick);
   }
 
+  // a Pong-style "pu-du" when the moon bounces off an edge of the screen: two quick
+  // square-wave notes, louder for a harder hit; soft touches (settling, rolling) stay quiet
+  let lastBlip = 0;
+  function blip(speed, edge, at) {
+    const A = window.CardAudio;
+    if (!A || !A.context || A.muted || !A.voice) return;
+    const hard = Math.min(1, speed / (H() * 1.6));
+    if (hard < 0.08) return;
+    const now = performance.now();
+    if (now - lastBlip < 70) return;
+    lastBlip = now;
+    const ctx = A.context, t = ctx.currentTime, out = A.voice(at);
+    const hi = edge === 'floor' ? 330 : 494;          // the floor sounds a little lower
+    const level = 0.05 + 0.13 * hard;
+    [[hi, 0, 0.045], [hi * 0.75, 0.055, 0.07]].forEach(([freq, delay, len]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'square';
+      o.frequency.value = freq;
+      g.gain.setValueAtTime(0.0001, t + delay);
+      g.gain.exponentialRampToValueAtTime(level, t + delay + 0.004);
+      g.gain.setValueAtTime(level, t + delay + len * 0.7);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + delay + len);
+      o.connect(g).connect(out);
+      o.start(t + delay);
+      o.stop(t + delay + len + 0.02);
+    });
+  }
+
   const onDisc = (e) => Math.hypot(e.clientX - x, e.clientY - y) <= r * 1.15;
 
   // The image itself ignores the pointer (its glow would block clicks on the badge);
   // the page listens instead and only reacts on the disc.
   addEventListener('pointerdown', (e) => {
-    if (drag || !e.isPrimary || !onDisc(e)) return;
+    if (gone || drag || !e.isPrimary || !onDisc(e)) return;
     if (e.target instanceof Element && e.target.closest('.badge-zoom, .badge-backdrop')) return;
     e.preventDefault();
     snapping = null;
@@ -147,7 +178,7 @@
   });
 
   addEventListener('pointermove', (e) => {
-    if (!drag) { root.classList.toggle('moon-hover', onDisc(e)); return; }
+    if (!drag) { root.classList.toggle('moon-hover', !gone && onDisc(e)); return; }
     if (e.pointerId !== drag.id) return;
     const dt = Math.max(0.001, (e.timeStamp - drag.t) / 1000);
     const px = x, py = y;
@@ -159,7 +190,7 @@
     drag.t = e.timeStamp;
     drag.hist.push([e.clientX, e.clientY, e.timeStamp]);
     while (drag.hist.length > 2 && e.timeStamp - drag.hist[0][2] > 100) drag.hist.shift();
-    hitTree(dt, true);
+    // (only a thrown moon hits things: dragging it through the scene does nothing)
     draw();
   });
 
@@ -204,7 +235,33 @@
   });
 
   // the tree wakes a resting moon when it swings back into it
-  window.CardMoon = { wake: start };
+  // game over (invaders.js): the moon pops out of existence, and later fades back in at home
+  function vanish() {
+    if (gone) return null;
+    if (window.CardDisco) window.CardDisco.stop();
+    gone = true;
+    drag = null; snapping = null; running = false; vx = vy = 0;
+    root.classList.remove('moon-grab', 'moon-hover');
+    moon.classList.add('is-gone');
+    return { x, y, r };
+  }
+  function restore() {
+    if (!gone) return;
+    free = false; away = false; angle = 0;
+    layout();
+    moon.classList.remove('is-gone');
+    moon.classList.add('is-returning');
+    setTimeout(() => { moon.classList.remove('is-returning'); gone = false; }, 1300);
+  }
+
+  window.CardMoon = {
+    wake: start,
+    vanish,
+    restore,
+    // where the moon is (screen px) and whether it is flying after a throw (sleigh.js,
+    // invaders.js): only a thrown moon hits things, not one being held or hanging in the sky
+    where: () => ({ x, y, r, vx, vy, thrown: free && !drag && !snapping && running }),
+  };
 
   addEventListener('resize', layout);
   if (moon.complete) layout(); else moon.addEventListener('load', layout);

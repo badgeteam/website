@@ -18,6 +18,7 @@
   const ogg = new Audio().canPlayType('audio/ogg; codecs="vorbis"') !== '';
   let ctx = null, master = null, gains = null, started = false, disco = false;
   let sfx = null;                       // effects bus: gain -> compressor -> speakers
+  let paused = false;                   // the music held back (game over), effects still play
   let buffers = null, loading = null;
   let muted = false;
   try { muted = localStorage.getItem(STORE) === '1'; } catch (e) { /* no storage */ }
@@ -77,7 +78,7 @@
       src.start(at);
       return g;
     });
-    if (!muted) ramp(master.gain, VOLUME, FADE_IN);
+    if (!muted && !paused) ramp(master.gain, VOLUME, FADE_IN);
   }
 
   // the first click, tap or key press: browsers only allow sound after one
@@ -115,7 +116,7 @@
       button.setAttribute('aria-label', m ? 'Turn sound on' : 'Mute sound');
       button.classList.toggle('is-muted', m);
     }
-    if (master) ramp(master.gain, m ? 0 : VOLUME, 0.4);
+    if (master) ramp(master.gain, m || paused ? 0 : VOLUME, 0.4);
     if (sfx) ramp(sfx.gain, m ? 0 : SFX_VOLUME, 0.2);
   }
 
@@ -156,6 +157,13 @@
 
   // for checking from the console: what is playing, and how loud each version is
   window.CardMusic = {
+    // hold the music back (invaders.js: game over), and bring the normal version back
+    pause(fade = 0.6) { paused = true; if (master) ramp(master.gain, 0, fade); },
+    resume(fade = 1.5) {
+      paused = false;
+      setDisco(false);
+      if (master && !muted) ramp(master.gain, VOLUME, fade);
+    },
     state: () => ({ context: ctx ? ctx.state : 'none', started, disco, muted, format: ogg ? 'ogg' : 'mp3',
       normal: gains ? +gains[0].gain.value.toFixed(3) : null, discoGain: gains ? +gains[1].gain.value.toFixed(3) : null,
       master: master ? +master.gain.value.toFixed(3) : null,

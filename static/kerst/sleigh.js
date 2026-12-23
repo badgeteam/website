@@ -1,6 +1,7 @@
 // Badge.Team Christmas card 2027: every once in a while, at random, the silhouette of
 // Santa's sleigh and reindeer flies through the sky behind the card, trailing sparkles,
-// and Santa calls "Ho ho ho!" (hohoho.mp3) once it is in view.
+// and Santa calls "Ho ho ho!" (hohoho.mp3) once it is in view. Hit it with the moon and
+// it spins out of control with a crash and fades away.
 // Built by gen_card.py from src/sleigh.js.
 (() => {
   'use strict';
@@ -14,6 +15,7 @@
   const EVERY_MS = [40000, 90000];   // ...then one every...
   const FLIGHT_S = [10, 15];         // seconds to cross the screen
   const ART_W = 520, ART_H = 130;    // the drawing below, facing right
+  const CRASH_MS = 1600;             // spinning out after a hit by the moon, until gone
   const CARD_H = 1500;
 
   // One reindeer, facing right; its legs swing about their hips (see card.css).
@@ -80,7 +82,7 @@
   const dust = svg.querySelector('.sleigh-dust');
 
   const rand = (a, b) => a + Math.random() * (b - a);
-  let flying = false;
+  let flying = false, retired = false;
 
   // ---- "Ho ho ho!", synthesised (music.js's effects bus) ------------------------------
   // A deep, jolly belly laugh. The voice: a buzz whose harmonics fall off like real vocal
@@ -262,7 +264,65 @@
     return off.startRendering();
   }
 
+  // the crash: a thump, metal clanking, sleigh bells flying everywhere and a falling whistle
+  function crashSound(x) {
+    const A = window.CardAudio;
+    if (!A || !A.context || A.muted || !A.voice) return;
+    const ctx = A.context, t = ctx.currentTime, out = A.voice(x), noise = A.noise();
+    const env = (g, at, peak, len) => {
+      g.gain.setValueAtTime(0.0001, at);
+      g.gain.exponentialRampToValueAtTime(peak, at + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, at + len);
+    };
+    const noiseThrough = (type, freq, q, at, peak, len) => {
+      const src = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+      src.buffer = noise;
+      src.loop = true;
+      f.type = type;
+      f.frequency.value = freq;
+      f.Q.value = q;
+      env(g, at, peak, len);
+      src.connect(f).connect(g).connect(out);
+      src.start(at, Math.random() * 1.5);
+      src.stop(at + len + 0.02);
+    };
+    // the impact
+    noiseThrough('lowpass', 700, 0.7, t, 0.9, 0.35);
+    const thump = ctx.createOscillator(), tg = ctx.createGain();
+    thump.frequency.setValueAtTime(140, t);
+    thump.frequency.exponentialRampToValueAtTime(45, t + 0.25);
+    env(tg, t, 0.8, 0.3);
+    thump.connect(tg).connect(out);
+    thump.start(t); thump.stop(t + 0.35);
+    // clanks: wood and metal knocking about
+    for (let i = 0; i < 7; i++) {
+      noiseThrough('bandpass', rand(900, 3200), rand(8, 18), t + rand(0.02, 0.6), rand(0.25, 0.6), rand(0.05, 0.16));
+    }
+    // sleigh bells: bright little rings, scattering
+    for (let i = 0; i < 18; i++) {
+      const at = t + rand(0, 0.9), f0 = rand(2200, 4200), len = rand(0.15, 0.4), g = ctx.createGain();
+      env(g, at, rand(0.04, 0.1), len);
+      g.connect(out);
+      for (const k of [1, 2.76]) {                     // a bell's inharmonic partials
+        const o = ctx.createOscillator();
+        o.frequency.value = f0 * k;
+        o.connect(g);
+        o.start(at); o.stop(at + len + 0.02);
+      }
+    }
+    // and away it goes: a cartoon falling whistle
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.frequency.setValueAtTime(1500, t + 0.1);
+    o.frequency.exponentialRampToValueAtTime(220, t + 1.4);
+    g.gain.setValueAtTime(0.0001, t + 0.1);
+    g.gain.exponentialRampToValueAtTime(0.09, t + 0.2);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 1.5);
+    o.connect(g).connect(out);
+    o.start(t + 0.1); o.stop(t + 1.55);
+  }
+
   function pass() {
+    if (retired) return;
     if (flying || (reduced && reduced.matches) || document.hidden) { schedule(EVERY_MS); return; }
     flying = true;
     const w = root.clientWidth, h = root.clientHeight;
@@ -285,32 +345,79 @@
     fly.setAttribute('visibility', 'visible');
     const bits = [];
     const t0 = performance.now();
-    let lastY = y0, greeted = false;
+    let lastY = y0, greeted = false, crash = null, last = t0;
+    const speedX = (x1 - x0) / dur;                         // px per ms along its course
+    let x = x0, y = y0;
+
+    const sparkle = (now, bx, by, life, vy, r = rand(0.8, 2)) => {
+      const c = document.createElementNS(SVG_NS, 'circle');
+      c.setAttribute('cx', bx.toFixed(1));
+      c.setAttribute('cy', by.toFixed(1));
+      c.setAttribute('r', r.toFixed(1));
+      dust.appendChild(c);
+      bits.push({ c, born: now, life, vy });
+    };
+
+    // did a thrown moon hit it?
+    const hitByMoon = () => {
+      const m = window.CardMoon && window.CardMoon.where && window.CardMoon.where();
+      if (!m || !m.thrown) return null;
+      const left = x + size * 0.04, right = x + size * 0.96;
+      const top = y + ART_H * s * 0.15, bottom = y + ART_H * s * 0.92;
+      const nx = Math.max(left, Math.min(m.x, right)), ny = Math.max(top, Math.min(m.y, bottom));
+      return Math.hypot(m.x - nx, m.y - ny) < m.r * 0.9 ? m : null;
+    };
 
     const tick = (now) => {
-      const u = Math.min(1, (now - t0) / dur);
-      const x = x0 + (x1 - x0) * u;
-      const y = y0 - climb * u + Math.sin(u * Math.PI * 2 * waves) * wave;
-      const tilt = Math.max(-8, Math.min(8, (y - lastY) * (rightward ? 1.5 : -1.5)));
-      lastY = y;
+      const dt = Math.min(50, now - last);
+      last = now;
+      let angle;
+      if (!crash) {
+        const u = Math.min(1, (now - t0) / dur);
+        x = x0 + (x1 - x0) * u;
+        y = y0 - climb * u + Math.sin(u * Math.PI * 2 * waves) * wave;
+        angle = Math.max(-8, Math.min(8, (y - lastY) * (rightward ? 1.5 : -1.5)));
+        lastY = y;
+        // once the whole sleigh is on screen: "Ho ho ho!"
+        if (!greeted && x >= 0 && x + size <= w) {
+          greeted = true;
+          hoHoHo(x + size * (rightward ? 0.12 : 0.88));   // from where Santa sits
+        }
+        // a trail of sparkles from the runners
+        if (u < 1 && Math.random() < 0.7) {
+          const bx = rightward ? x + 8 * s : x + (ART_W - 8) * s;
+          sparkle(now, bx + rand(-6, 6), y + 118 * s + rand(-4, 4), rand(900, 1800), rand(4, 14));
+        }
+        const m = u < 1 && hitByMoon();
+        if (m) {
+          // knocked off course: away from the moon, spinning harder and harder
+          const cx = x + size / 2, cy = y + (ART_H * s) / 2;
+          const away = Math.atan2(cy - m.y, cx - m.x);
+          const push = 0.18 + Math.min(0.5, Math.hypot(m.vx, m.vy) / 3000);  // px per ms
+          crash = { t: now, angle, spin: (Math.random() < 0.5 ? -1 : 1) * rand(0.35, 0.6),
+            vx: speedX * 0.4 + Math.cos(away) * push, vy: Math.sin(away) * push - 0.08 };
+          svg.classList.add('crashed');
+          crashSound(cx);
+          for (let i = 0; i < 26; i++) {
+            sparkle(now, cx + rand(-size * 0.3, size * 0.3), cy + rand(-20, 20) * s * 3,
+              rand(600, 1300), rand(-40, 40), rand(1, 2.6));
+          }
+        }
+      } else {
+        // spinning out of control: tumbling, falling, fading away
+        const age = (now - crash.t) / CRASH_MS;
+        crash.vy += 0.0004 * dt;                            // gravity, px/ms^2
+        crash.spin *= 1 + 0.0009 * dt;                      // it only gets worse
+        x += crash.vx * dt;
+        y += crash.vy * dt;
+        crash.angle += crash.spin * dt;
+        angle = crash.angle;
+        fly.setAttribute('opacity', Math.max(0, 1 - age).toFixed(3));
+        if (age < 1 && Math.random() < 0.5) sparkle(now, x + size / 2 + rand(-30, 30), y + (ART_H * s) / 2, rand(400, 900), rand(10, 40));
+      }
       fly.setAttribute('transform',
-        `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(4)}) rotate(${tilt.toFixed(2)} ${ART_W / 2} ${ART_H / 2})`);
-      // once the whole sleigh is on screen: "Ho ho ho!"
-      if (!greeted && x >= 0 && x + size <= w) {
-        greeted = true;
-        hoHoHo(x + size * (rightward ? 0.12 : 0.88));   // from where Santa sits
-      }
+        `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${s.toFixed(4)}) rotate(${angle.toFixed(2)} ${ART_W / 2} ${ART_H / 2})`);
 
-      // a trail of sparkles from the runners
-      if (u < 1 && Math.random() < 0.7) {
-        const c = document.createElementNS(SVG_NS, 'circle');
-        const bx = rightward ? x + 8 * s : x + (ART_W - 8) * s;
-        c.setAttribute('cx', (bx + rand(-6, 6)).toFixed(1));
-        c.setAttribute('cy', (y + 118 * s + rand(-4, 4)).toFixed(1));
-        c.setAttribute('r', rand(0.8, 2).toFixed(1));
-        dust.appendChild(c);
-        bits.push({ c, born: now, life: rand(900, 1800), vy: rand(4, 14) });
-      }
       for (let i = bits.length - 1; i >= 0; i--) {
         const b = bits[i], age = (now - b.born) / b.life;
         if (age >= 1) { b.c.remove(); bits.splice(i, 1); continue; }
@@ -318,9 +425,18 @@
         b.c.setAttribute('opacity', ((1 - age) * (0.6 + 0.4 * Math.random())).toFixed(2));
       }
 
-      if (u < 1 || bits.length) { requestAnimationFrame(tick); return; }
+      const going = crash ? now - crash.t < CRASH_MS : now - t0 < dur;
+      if (going || bits.length) { requestAnimationFrame(tick); return; }
       fly.setAttribute('visibility', 'hidden');
+      fly.removeAttribute('opacity');
+      svg.classList.remove('crashed');
       flying = false;
+      if (crash) {
+        // knocked out of the sky: no more sleigh until the page is reloaded; the invaders come
+        retired = true;
+        document.dispatchEvent(new CustomEvent('card:sleigh-gone'));
+        return;
+      }
       schedule(EVERY_MS);
     };
     requestAnimationFrame(tick);
