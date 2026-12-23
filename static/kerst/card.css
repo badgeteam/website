@@ -65,6 +65,30 @@ html.moon-grab, html.moon-grab * { cursor: grabbing !important; user-select: non
 .snow { transition: opacity 1.8s ease-in; }
 .snow.fallen { opacity: 0; transition: none; }
 
+/* ---- neon letters the moon burns out (neon.js) ------------------------ */
+.neon-glyph.sparking { animation: neon-spark 0.95s linear forwards; }
+.neon-glyph.dead {
+  filter: none;          /* no glow left: a dark, dead tube */
+  fill: #3b2d45;
+  stroke: #5e4a6c;
+  stroke-width: 1.4;
+  transition: fill 0.5s ease;
+}
+@keyframes neon-spark {
+  0%   { opacity: 1; fill: #ffffff; }
+  7%   { opacity: 0.15; }
+  14%  { opacity: 1; fill: #ffffff; }
+  22%  { opacity: 0.3; }
+  30%  { opacity: 1; }
+  42%  { opacity: 0.2; }
+  52%  { opacity: 0.9; }
+  64%  { opacity: 0.1; }
+  74%  { opacity: 0.6; }
+  86%  { opacity: 0.05; }
+  92%  { opacity: 0.35; }
+  100% { opacity: 0.1; }
+}
+
 /* ---- the LED star badge: click to see it large (badge.js) ------------- */
 #badge { cursor: zoom-in; outline: none; }
 #badge:focus-visible #badge-outline { stroke: #f5e722; stroke-width: 1.2; }

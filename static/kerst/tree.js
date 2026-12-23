@@ -20,6 +20,9 @@
   const MOON_BOUNCE = 0.35;  // share of its speed the moon keeps bouncing off
   const KNOCK_SPEED = 120;   // a hit at least this fast knocks snow off
   const SHAKE_SPEED = 280;   // branches moving faster than this shed snow
+  // The lower tiers hardly sway, so their snow comes off more easily (top tier first):
+  const KNOCK_EASE = [1, 1.35, 1.7, 2];     // reach of a hit
+  const SHAKE_EASE = [1, 1.5, 2.2, 3];      // feel of a swing
   const GRAVITY = 1500, AIR = 0.6;
   const GROUND_TOP = 1262, GROUND_DEPTH = 150;
   const MELT_MS = 2600;
@@ -105,7 +108,7 @@
     for (const p of pieces) {
       if (p.down) continue;
       const [x, y] = place(p.tier, p.x, p.y);
-      if (Math.hypot(x - cx, y - cy) < r + reach) drop(p, vx, vy);
+      if (Math.hypot(x - cx, y - cy) < r + reach * KNOCK_EASE[p.tier]) drop(p, vx, vy);
     }
   }
 
@@ -126,7 +129,7 @@
     // a hard swing shakes snow loose
     for (const p of pieces) {
       if (p.down) continue;
-      const speed = Math.abs(bendV * share(p.y));
+      const speed = Math.abs(bendV * share(p.y)) * SHAKE_EASE[p.tier];
       if (speed > SHAKE_SPEED && Math.random() < (dt * (speed - SHAKE_SPEED)) / 900) drop(p, 0, 0);
     }
 

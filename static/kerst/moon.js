@@ -1,5 +1,6 @@
 // Badge.Team Christmas card 2027: the moon is a ball you can grab and throw.
-// It bends the tree and knocks snow off it (see tree.js, window.CardTree).
+// It bends the tree and knocks snow off it (tree.js, window.CardTree) and burns out
+// the neon letters it hits (neon.js, window.CardNeon).
 // Built by gen_card.py from src/moon.js.
 (() => {
   'use strict';
@@ -50,6 +51,7 @@
 
   // Let the tree push the moon (and the moon the tree). Returns true when it moved the moon.
   function hitTree(dt, dragging) {
+    if (window.CardNeon) window.CardNeon.moon({ x, y, r, vx, vy });
     if (!window.CardTree) return false;
     const m = { x, y, r, vx, vy, dt, dragging };
     if (!window.CardTree.moon(m)) return false;
