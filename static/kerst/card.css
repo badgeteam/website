@@ -32,6 +32,9 @@ body {
   background-repeat: repeat-x, repeat, repeat, no-repeat;
   background-position: center, 0 0, 23px 41px, center;
   background-size: auto var(--card-h), 97px 131px, 151px 89px, 100% 100%;
+  /* one-finger drags throw the moon instead of scrolling; pinch-zoom still works */
+  touch-action: pinch-zoom;
+  -webkit-tap-highlight-color: transparent;
 }
 
 .card {
@@ -42,20 +45,49 @@ body {
 }
 
 /* ---- the throwable moon (moon.svg + moon.js) ------------------------- */
+/* The image ignores the pointer, so its glow never blocks the badge; moon.js
+   listens on the page and reacts on the disc only. */
 .moon {
   position: fixed;
   left: 0;
   top: 0;
   z-index: 1;
-  touch-action: none;
+  pointer-events: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-user-drag: none;
-  -webkit-tap-highlight-color: transparent;
   will-change: transform;
 }
-.moon.is-hover { cursor: grab; }
-.moon.is-grabbed { cursor: grabbing; }
+html.moon-hover, html.moon-hover * { cursor: grab !important; }
+html.moon-grab, html.moon-grab * { cursor: grabbing !important; user-select: none; }
+
+/* ---- snow on the branches (tree.js knocks it off; it grows back) ------ */
+.snow { transition: opacity 1.8s ease-in; }
+.snow.fallen { opacity: 0; transition: none; }
+
+/* ---- the LED star badge: click to see it large (badge.js) ------------- */
+#badge { cursor: zoom-in; outline: none; }
+#badge:focus-visible #badge-outline { stroke: #f5e722; stroke-width: 1.2; }
+.badge-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  background: rgba(6, 10, 38, 0.78);
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.badge-open .badge-backdrop { opacity: 1; }
+.badge-zoom {
+  position: fixed;
+  z-index: 11;
+  transform-origin: 0 0;
+  transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1);
+  cursor: zoom-out;
+  outline: none;
+  filter: drop-shadow(0 0 24px rgba(255, 236, 160, 0.35));
+}
+.badge-zoom svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.badge-open .moon { z-index: 0; }
 
 /* ---- twinkling lights ------------------------------------------------ */
 .light .glow,
@@ -100,4 +132,5 @@ body {
 
 @media (prefers-reduced-motion: reduce) {
   .light .glow, .light .core { animation: none; }
+  .badge-zoom, .badge-backdrop { transition: none; }
 }
