@@ -178,7 +178,10 @@
 
   // opts: where() -> {x, y, r} in screen px; spin(radians) turns the moon image;
   // fade(opacity) sets the moon image's opacity; done() when it is a moon again
+  const announce = (on) => document.dispatchEvent(new CustomEvent('card:disco', { detail: { on } }));
+
   function start(opts) {
+    announce(true);   // music.js crossfades to the disco version
     if (state) { state.stopAt = null; return; }
     beamCanvas = canvas('disco-beams');
     ballCanvas = canvas('disco-ball');
@@ -194,7 +197,7 @@
   }
 
   function stop() {
-    if (state && !state.stopAt) state.stopAt = performance.now();
+    if (state && !state.stopAt) { state.stopAt = performance.now(); announce(false); }
   }
 
   window.CardDisco = { start, stop, get active() { return !!state && !state.stopAt; } };

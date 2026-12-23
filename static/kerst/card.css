@@ -86,6 +86,32 @@ html.moon-grab, html.moon-grab * { cursor: grabbing !important; user-select: non
 @keyframes sleigh-gallop-hind { from { transform: rotate(24deg); } to { transform: rotate(-26deg); } }
 @keyframes sleigh-bob { from { transform: translateY(-2px); } to { transform: translateY(3px); } }
 
+/* ---- music on/off (music.js) ----------------------------------------- */
+.music-toggle {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right));
+  bottom: max(12px, env(safe-area-inset-bottom));
+  z-index: 5;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  border-radius: 50%;
+  background: rgba(6, 10, 38, 0.55);
+  color: #fff;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.music-toggle:hover { background: rgba(6, 10, 38, 0.8); }
+.music-toggle:focus-visible { outline: 3px solid #f5e722; outline-offset: 2px; }
+.music-toggle svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor;
+  stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.music-toggle .speaker { fill: currentColor; }
+.music-toggle .cross { display: none; }
+.music-toggle.is-muted .waves { display: none; }
+.music-toggle.is-muted .cross { display: inline; }
+.badge-open .music-toggle { z-index: 12; }
+
 /* ---- badges half-buried in the snow (snowbadges.js) ------------------- */
 .snow-badge, .snow-badge > * { position: absolute; }
 .snow-badge img { display: block; filter: drop-shadow(0 2px 2px rgba(40, 50, 110, 0.25)); }
