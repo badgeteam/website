@@ -13,7 +13,7 @@
   const CARD_H = 1500;
   // empty snow at the card's own bottom corners (card units): x up to LEFT_X, from RIGHT_X
   const LEFT_X = 190, RIGHT_X = 885, CARD_W = 1080;
-  const SNOW_TOP = 1275, SNOW_BOTTOM = 1475;   // where a badge's middle may sit (card units)
+  const SNOW_TOP = 1300, SNOW_BOTTOM = 1480;   // where a badge's middle may sit (card units)
   const DEPTH = [0.7, 1.15];                   // size further back .. up front
   const MARGIN = 10;                           // px from the screen edge and between badges
   const MIN_PX = 54;                           // smaller than this on screen: not worth showing
@@ -33,7 +33,8 @@
   function drift(w, h, rnd) {
     // a mound of snow with a lumpy top, w x h px; the bottom edge melts into the snow
     const n = 5, pts = [];
-    for (let i = 0; i <= n; i++) pts.push([(w * i) / n, h * (0.18 + 0.22 * rnd()) * (i === 0 || i === n ? 2.2 : 1)]);
+    // a hill: lumpy on top, its ends coming down to the snow
+    for (let i = 0; i <= n; i++) pts.push([(w * i) / n, i === 0 || i === n ? h * 0.97 : h * (0.16 + 0.2 * rnd())]);
     let d = `M0,${h} L${pts[0][0]},${pts[0][1].toFixed(1)}`;
     for (let i = 1; i <= n; i++) {
       const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
@@ -43,7 +44,8 @@
     const id = `drift-${Math.round(rnd() * 1e9)}`;
     return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">
       <defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0" stop-color="${DRIFT_TOP}"/><stop offset="0.35" stop-color="${SNOW}"/></linearGradient></defs>
+        <stop offset="0" stop-color="${DRIFT_TOP}"/><stop offset="0.35" stop-color="${SNOW}"/>
+        <stop offset="0.75" stop-color="${SNOW}"/><stop offset="1" stop-color="${SNOW}" stop-opacity="0"/></linearGradient></defs>
       <path d="${d}" fill="url(#${id})"/></svg>`;
   }
 
@@ -112,7 +114,7 @@
       }
       Object.assign(img.style, { width: `${w}px`, height: `${h}px`, left: `${-w / 2}px`, top: `${-h / 2}px`,
         transform: `rotate(${angle.toFixed(1)}deg)` });
-      const dw = bw * 1.3, dh = bh * (buried + 0.12);
+      const dw = bw * 1.5, dh = bh * (buried + 0.2);
       const mound = document.createElement('div');
       mound.className = 'snow-badge-drift';
       Object.assign(mound.style, { left: `${-dw / 2}px`, top: `${bh / 2 - dh + bh * 0.04}px` });

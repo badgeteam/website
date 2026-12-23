@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="819 479 161 161"><defs><radialGradient id="card-moon" cx="0.33" cy="0.36" r="0.75">
+    <stop offset="0" stop-color="#fffaeb"/>
+    <stop offset="0.55" stop-color="#f9edc4"/>
+    <stop offset="1" stop-color="#f2dc9f"/>
+  </radialGradient></defs><g id="card-moon"><circle cx="899.5" cy="559.5" r="77.5" fill="url(#card-moon)"/><g fill="#e3cd8e" fill-opacity="0.45"><circle cx="876" cy="540" r="12"/><circle cx="928" cy="530" r="7"/><circle cx="922" cy="588" r="18"/></g></g><circle cx="899.5" cy="559.5" r="77.5" fill="none" stroke="#c8ad6a" stroke-width="4"/></svg>

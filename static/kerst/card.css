@@ -88,10 +88,9 @@ html.moon-grab, html.moon-grab * { cursor: grabbing !important; user-select: non
 /* hit by the moon: the reindeer stop galloping as it all tumbles away */
 .sleigh.crashed .leg, .sleigh.crashed .deer-bob { animation-play-state: paused; }
 
-/* ---- music on/off (music.js) ----------------------------------------- */
-.music-toggle {
+/* ---- corner buttons: full screen (fullscreen.js) and sound (music.js) ---- */
+.corner-button {
   position: fixed;
-  right: max(12px, env(safe-area-inset-right));
   bottom: max(12px, env(safe-area-inset-bottom));
   z-index: 5;
   width: 44px;
@@ -104,15 +103,21 @@ html.moon-grab, html.moon-grab * { cursor: grabbing !important; user-select: non
   cursor: pointer;
   -webkit-tap-highlight-color: transparent;
 }
-.music-toggle:hover { background: rgba(6, 10, 38, 0.8); }
-.music-toggle:focus-visible { outline: 3px solid #f5e722; outline-offset: 2px; }
-.music-toggle svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor;
+.corner-button[hidden] { display: none; }
+.corner-button:hover { background: rgba(6, 10, 38, 0.8); }
+.corner-button:focus-visible { outline: 3px solid #f5e722; outline-offset: 2px; }
+.corner-button svg { display: block; width: 100%; height: 100%; fill: none; stroke: currentColor;
   stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.music-toggle { right: max(12px, env(safe-area-inset-right)); }
+.fullscreen-toggle { right: calc(max(12px, env(safe-area-inset-right)) + 52px); }
 .music-toggle .speaker { fill: currentColor; }
 .music-toggle .cross { display: none; }
 .music-toggle.is-muted .waves { display: none; }
 .music-toggle.is-muted .cross { display: inline; }
-.badge-open .music-toggle { z-index: 12; }
+.fullscreen-toggle .shrink { display: none; }
+.fullscreen-toggle.is-full .expand { display: none; }
+.fullscreen-toggle.is-full .shrink { display: inline; }
+.badge-open .corner-button { z-index: 12; }
 
 /* ---- badges half-buried in the snow (snowbadges.js) ------------------- */
 .snow-badge, .snow-badge > * { position: absolute; }

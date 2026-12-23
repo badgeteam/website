@@ -7,6 +7,8 @@
 (() => {
   'use strict';
   const button = document.getElementById('music-toggle');
+  // the share preview (gen_card.py renders the page with ?share) shows no controls
+  if (button && /[?&]share\b/.test(location.search)) button.hidden = true;
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) { if (button) button.hidden = true; return; }
 
