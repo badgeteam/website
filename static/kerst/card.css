@@ -86,6 +86,11 @@ html.moon-grab, html.moon-grab * { cursor: grabbing !important; user-select: non
 @keyframes sleigh-gallop-hind { from { transform: rotate(24deg); } to { transform: rotate(-26deg); } }
 @keyframes sleigh-bob { from { transform: translateY(-2px); } to { transform: translateY(3px); } }
 
+/* ---- badges half-buried in the snow (snowbadges.js) ------------------- */
+.snow-badge, .snow-badge > * { position: absolute; }
+.snow-badge img { display: block; filter: drop-shadow(0 2px 2px rgba(40, 50, 110, 0.25)); }
+.snow-badge-drift svg { display: block; }
+
 /* ---- background pines (pines.js): click one to launch it -------------- */
 .bg-pines { overflow: visible; }
 .bg-pine { transition: fill 0.3s; }
