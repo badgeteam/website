@@ -63,16 +63,37 @@ body {
 html.moon-hover, html.moon-hover * { cursor: grab !important; }
 html.moon-grab, html.moon-grab * { cursor: grabbing !important; user-select: none; }
 
-/* ---- fireworks (fireworks.js): click "2027" ------------------------ */
-.fireworks {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-  z-index: 0;
-  mix-blend-mode: screen;
+/* ---- the sky behind the card: sleigh, pines, fireworks --------------- */
+.sky-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+.sky-layer > * { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* the card only takes the pointer where it paints, so the pines behind it can be clicked */
+.card { pointer-events: none; }
+.card * { pointer-events: visiblePainted; }
+
+/* ---- Santa's sleigh (sleigh.js): flies past now and then -------------- */
+.sleigh { overflow: visible; }
+.sleigh .leg {
+  animation: sleigh-gallop 0.46s ease-in-out infinite alternate;
+  animation-delay: calc(var(--phase, 0s) * -1);
 }
+.sleigh .leg.hind { animation-name: sleigh-gallop-hind; }
+.sleigh .leg.late { animation-delay: calc(var(--phase, 0s) * -1 - 0.1s); }
+.sleigh .deer-bob {
+  animation: sleigh-bob 0.46s ease-in-out infinite alternate;
+  animation-delay: calc(var(--phase, 0s) * -1);
+}
+@keyframes sleigh-gallop { from { transform: rotate(-22deg); } to { transform: rotate(28deg); } }
+@keyframes sleigh-gallop-hind { from { transform: rotate(24deg); } to { transform: rotate(-26deg); } }
+@keyframes sleigh-bob { from { transform: translateY(-2px); } to { transform: translateY(3px); } }
+
+/* ---- background pines (pines.js): click one to launch it -------------- */
+.bg-pines { overflow: visible; }
+.bg-pine { transition: fill 0.3s; }
+html.pine-hover, html.pine-hover body { cursor: pointer; }
+.bg-pine.lit { fill: #4a3f9e; filter: drop-shadow(0 0 5px rgba(255, 214, 140, 0.95)); }
+
+/* ---- fireworks (fireworks.js): click "2027" ------------------------ */
+.fireworks { mix-blend-mode: screen; }
 #card-2027 { cursor: pointer; outline: none; }
 #card-2027:hover text, #card-2027:hover path { fill: #fff27a; }
 #card-2027:focus-visible .hit { stroke: #f5e722; stroke-width: 2.5; }
