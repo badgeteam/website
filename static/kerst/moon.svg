@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="470" height="470" viewBox="664.5 324.5 470 470">
+<title>Moon</title>
+<defs>
+<radialGradient id="card-moon-glow" cx="899.5" cy="559.5" r="235" gradientUnits="userSpaceOnUse">
+    <stop offset="0.3" stop-color="#d9c8b0" stop-opacity="0.24"/>
+    <stop offset="0.6" stop-color="#b0a0a8" stop-opacity="0.1"/>
+    <stop offset="1" stop-color="#8070a0" stop-opacity="0"/>
+  </radialGradient>
+<radialGradient id="card-moon" cx="0.33" cy="0.36" r="0.75">
+    <stop offset="0" stop-color="#fffaeb"/>
+    <stop offset="0.55" stop-color="#f9edc4"/>
+    <stop offset="1" stop-color="#f2dc9f"/>
+  </radialGradient>
+</defs>
+<circle cx="899.5" cy="559.5" r="235" fill="url(#card-moon-glow)"/>
+<g id="card-moon"><circle cx="899.5" cy="559.5" r="77.5" fill="url(#card-moon)"/><g fill="#e3cd8e" fill-opacity="0.45"><circle cx="876" cy="540" r="12"/><circle cx="928" cy="530" r="7"/><circle cx="922" cy="588" r="18"/></g></g>
+</svg>
