@@ -77,6 +77,10 @@
     const bend = rand(-0.35, 0.35) * Math.abs(dy);    // a gentle curve to one side
     const t0 = performance.now(), dur = rand(...FLIGHT_MS);
     const still = reduced && reduced.matches;
+    const [px] = toScreen(P.k, P.x, P.tip);
+    const sound = window.CardFireworks.sound;
+    let whooshed = false;
+    if (sound && !still) sound.fizz(px, SHAKE_MS / 1000);
 
     const tick = (now) => {
       const t = now - t0;
@@ -87,6 +91,7 @@
         requestAnimationFrame(tick);
         return;
       }
+      if (!whooshed) { whooshed = true; if (sound) sound.launch(px, (dur / 1000) * 0.9); }
       const u = Math.min(1, (t - (still ? 0 : SHAKE_MS)) / dur);
       const e = u * u * (3 - 2 * u);                  // speeds up, then slows to the burst
       const ox = dx * e + bend * 4 * e * (1 - e), oy = dy * e;

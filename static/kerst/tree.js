@@ -1,5 +1,5 @@
-// Badge.Team Christmas card 2027: the tree bends when the moon hits or pushes it,
-// and snow falls off its branches in bits. moon.js calls window.CardTree.moon().
+// Badge.Team Christmas card 2027: the tree bends (and creaks) when the moon hits or pushes
+// it, and snow falls off its branches in bits, with a soft rush. moon.js calls window.CardTree.moon().
 // Built by gen_card.py from src/tree.js. Everything here is in card (viewBox) units.
 (() => {
   'use strict';
@@ -37,6 +37,86 @@
 
   let bend = 0, bendV = 0, running = false, last = 0;
   const flakes = [];
+
+  // ---- sound (music.js's effects bus): the trunk creaks, falling snow rushes -----------
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const audio = () => {
+    const A = window.CardAudio;
+    return A && A.context && !A.muted && A.voice ? A : null;
+  };
+  const toScreenX = (x) => {
+    const b = card.getBoundingClientRect();
+    return b.left + (x * b.height) / CARD_H;
+  };
+  let lastCreak = 0;
+
+  // wood under strain: stick-slip, a fast train of tiny clicks through resonant filters
+  function creak(x, strength) {
+    const A = audio();
+    if (!A) return;
+    const now = performance.now();
+    if (now - lastCreak < 260) return;
+    lastCreak = now;
+    const ctx = A.context, t = ctx.currentTime, sr = ctx.sampleRate;
+    const dur = 0.3 + 0.55 * strength, n = Math.ceil(dur * sr);
+    const buf = ctx.createBuffer(1, n, sr), d = buf.getChannelData(0);
+    const period = rnd(0.006, 0.012), drift = rnd(-0.5, 0.7);
+    for (let pos = 0; pos < n;) {
+      const k = pos / n;
+      const amp = Math.pow(Math.sin(Math.PI * k), 0.6) * (0.55 + 0.45 * Math.random());
+      for (let j = 0; j < 48 && pos + j < n; j++) d[pos + j] += amp * Math.exp(-j / 7) * (j ? Math.random() * 2 - 1 : 1);
+      pos += Math.max(8, Math.round(sr * period * (1 + drift * k) * rnd(0.8, 1.25)));
+    }
+    const src = ctx.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rnd(0.85, 1.15);
+    const f = rnd(380, 720), out = A.voice(x);
+    const g = ctx.createGain();
+    g.gain.value = 0.5 + 0.7 * strength;
+    for (const [freq, q, level] of [[f, 7, 1], [f * 2.4, 5, 0.45], [f * 0.5, 4, 0.5]]) {
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = freq;
+      bp.Q.value = q;
+      const lv = ctx.createGain();
+      lv.gain.value = level;
+      src.connect(bp).connect(lv).connect(g);
+    }
+    g.connect(out);
+    src.start(t);
+  }
+
+  // snow sliding off and coming down: one soft rush for everything that falls together
+  let pending = 0, pendingX = 0, rushTimer = 0;
+  function rush(x) {
+    pending++;
+    pendingX = x;
+    if (rushTimer) return;
+    rushTimer = setTimeout(() => {
+      rushTimer = 0;
+      const amount = pending;
+      pending = 0;
+      const A = audio();
+      if (!A) return;
+      const ctx = A.context, t = ctx.currentTime, size = Math.min(1, amount / 6);
+      const dur = 0.6 + 0.8 * size;
+      const src = ctx.createBufferSource();
+      src.buffer = A.noise();
+      src.loop = true;
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 0.7;
+      bp.frequency.setValueAtTime(rnd(2600, 3400), t);
+      bp.frequency.exponentialRampToValueAtTime(rnd(700, 1000), t + dur);
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.12 + 0.3 * size, t + 0.08);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      src.connect(bp).connect(g).connect(A.voice(toScreenX(pendingX)));
+      src.start(t, Math.random() * 1.5);
+      src.stop(t + dur + 0.05);
+    }, 70);
+  }
 
   const clampBend = (v) => Math.max(-MAX_BEND, Math.min(MAX_BEND, v));
   const sOf = (y) => Math.max(0, Math.min(1, (BASE_Y - y) / (BASE_Y - TOP_Y)));
@@ -97,6 +177,7 @@
 
   function drop(piece, vx, vy) {
     piece.down = true;
+    rush(piece.x);
     piece.el.classList.add('fallen');
     spawnFlakes(piece, vx, vy);
     const wait = REGROW_MS[0] + Math.random() * (REGROW_MS[1] - REGROW_MS[0]);
@@ -183,6 +264,7 @@
       bendV = (bend - before) / Math.max(m.dt, 1 / 120);
       draw();
       knock(cx, cy, r, 6, vx * 0.3, vy * 0.3);
+      if (Math.abs(bendV) > 120) creak(m.x, Math.min(1, Math.abs(bendV) / 900));
       return false;
     }
 
@@ -193,6 +275,7 @@
     if (rel * into > 0) {
       const speed = Math.abs(rel);
       bendV += into * speed * PUSH * Math.sqrt(w);
+      creak(m.x, Math.min(1, speed / 1600));
       m.vx = (treeV - rel * MOON_BOUNCE) * k;
       // a harder hit shakes loose the snow further from where it lands
       if (speed > KNOCK_SPEED) knock(cx, cy, r, Math.min(130, 30 + speed * 0.06), vx * 0.15, vy * 0.15);

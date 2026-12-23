@@ -32,6 +32,135 @@
   const rand = (a, b) => a + Math.random() * (b - a);
   const pick = (list) => list[(Math.random() * list.length) | 0];
 
+  // ---- sound: synthesised with Web Audio, played into music.js's effects bus ----------
+  const Sfx = (() => {
+    let noise = null;
+    const audio = () => {
+      const A = window.CardAudio;
+      return A && A.context && A.out && !A.muted ? A : null;
+    };
+    function noiseBuffer(ctx) {
+      if (noise && noise.sampleRate === ctx.sampleRate) return noise;
+      const n = ctx.sampleRate * 2;
+      noise = ctx.createBuffer(1, n, ctx.sampleRate);
+      const d = noise.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      return noise;
+    }
+    function noiseAt(ctx, t, dur) {
+      const s = ctx.createBufferSource();
+      s.buffer = noiseBuffer(ctx);
+      s.loop = true;
+      s.start(t, Math.random() * 1.5);
+      s.stop(t + dur);
+      return s;
+    }
+    // left/right by where it happens on screen
+    function output(A, x) {
+      const ctx = A.context, mix = ctx.createGain();
+      if (ctx.createStereoPanner) {
+        const p = ctx.createStereoPanner();
+        p.pan.value = Math.max(-0.8, Math.min(0.8, (x / Math.max(1, w || root.clientWidth)) * 2 - 1));
+        mix.connect(p).connect(A.out);
+      } else mix.connect(A.out);
+      return mix;
+    }
+    function env(g, t, peak, attack, decay) {
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(peak, t + attack);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + attack + decay);
+    }
+
+    // a rocket going up: a whoosh, and on some rockets a rising whistle
+    function launch(x, dur, whistle = Math.random() < 0.5) {
+      const A = audio();
+      if (!A) return;
+      const ctx = A.context, t = ctx.currentTime, out = output(A, x);
+      const bp = ctx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.Q.value = 1.3;
+      bp.frequency.setValueAtTime(450, t);
+      bp.frequency.exponentialRampToValueAtTime(2600, t + dur);
+      const ng = ctx.createGain();
+      ng.gain.setValueAtTime(0.0001, t);
+      ng.gain.exponentialRampToValueAtTime(0.55, t + 0.06);
+      ng.gain.exponentialRampToValueAtTime(0.07, t + dur);
+      ng.gain.exponentialRampToValueAtTime(0.0001, t + dur + 0.1);
+      noiseAt(ctx, t, dur + 0.15).connect(bp).connect(ng).connect(out);
+      if (whistle) {
+        const o = ctx.createOscillator(), og = ctx.createGain();
+        o.frequency.setValueAtTime(rand(650, 950), t);
+        o.frequency.exponentialRampToValueAtTime(rand(2300, 3300), t + dur * 0.95);
+        og.gain.setValueAtTime(0.0001, t);
+        og.gain.exponentialRampToValueAtTime(0.07, t + 0.1);
+        og.gain.setValueAtTime(0.07, t + dur * 0.75);
+        og.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+        o.connect(og).connect(out);
+        o.start(t);
+        o.stop(t + dur + 0.05);
+      }
+    }
+
+    // a fuse fizzing (a pine about to go)
+    function fizz(x, dur) {
+      const A = audio();
+      if (!A) return;
+      const ctx = A.context, t = ctx.currentTime, out = output(A, x);
+      const hp = ctx.createBiquadFilter();
+      hp.type = 'highpass';
+      hp.frequency.value = 3500;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.12, t + 0.05);
+      g.gain.setValueAtTime(0.12, t + dur * 0.8);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      noiseAt(ctx, t, dur + 0.05).connect(hp).connect(g).connect(out);
+    }
+
+    // the bang: a boom, a low thump, a faint echo, then the crackle of the sparks
+    function burst(x, kind) {
+      const A = audio();
+      if (!A) return;
+      const ctx = A.context, t = ctx.currentTime + 0.02, out = output(A, x);
+      const lp = ctx.createBiquadFilter();
+      lp.type = 'lowpass';
+      lp.Q.value = 0.8;
+      lp.frequency.setValueAtTime(rand(1100, 1600), t);
+      lp.frequency.exponentialRampToValueAtTime(110, t + 0.7);
+      const boom = ctx.createGain();
+      env(boom, t, 0.95, 0.006, rand(1.2, 1.7));
+      noiseAt(ctx, t, 2).connect(lp).connect(boom).connect(out);
+      const o = ctx.createOscillator(), og = ctx.createGain();
+      o.frequency.setValueAtTime(rand(85, 110), t);
+      o.frequency.exponentialRampToValueAtTime(38, t + 0.5);
+      env(og, t, 0.7, 0.005, 0.7);
+      o.connect(og).connect(out);
+      o.start(t);
+      o.stop(t + 0.8);
+      // echo off the hills
+      const echo = ctx.createDelay(1);
+      echo.delayTime.value = rand(0.22, 0.34);
+      const fb = ctx.createGain(), ef = ctx.createBiquadFilter();
+      fb.gain.value = 0.28;
+      ef.type = 'lowpass';
+      ef.frequency.value = 500;
+      boom.connect(echo).connect(ef).connect(fb).connect(echo);
+      ef.connect(out);
+      // crackle: lots of tiny, bright clicks while the sparks burn
+      const n = kind === 'peony' ? (rand(14, 34) | 0) : (rand(55, 80) | 0);
+      for (let i = 0; i < n; i++) {
+        const tc = t + rand(0.25, kind === 'peony' ? 1.6 : 2.6), len = rand(0.004, 0.014);
+        const hp = ctx.createBiquadFilter();
+        hp.type = 'highpass';
+        hp.frequency.value = rand(1800, 5000);
+        const g = ctx.createGain();
+        env(g, tc, rand(0.04, 0.16), 0.001, len);
+        noiseAt(ctx, tc, len + 0.01).connect(hp).connect(g).connect(out);
+      }
+    }
+    return { launch, fizz, burst };
+  })();
+
   function ensureCanvas() {
     if (canvas) return;
     canvas = document.createElement('canvas');
@@ -149,7 +278,9 @@
     const bow = side * rand(0.2, 0.45) * len;
     const cx = mx + nx * bow;
     const cy = my + ny * bow - rand(0.1, 0.3) * len;                    // and a lift
-    rockets.push({ sx, sy, cx, cy, tx, ty, t: 0, dur: rand(0.9, 1.3), kind, px: sx, py: sy });
+    const dur = rand(0.9, 1.3);
+    rockets.push({ sx, sy, cx, cy, tx, ty, t: 0, dur, kind, px: sx, py: sy });
+    Sfx.launch(sx, dur * 0.9);
     if (!(reduced && reduced.matches)) flashes.push({ x: sx, y: sy, r: 40, t: 0, life: 0.25, a: 0.5 });
     start();
   }
@@ -169,6 +300,7 @@
 
   function burst(x, y, kind = 'peony') {
     ensureCanvas();
+    Sfx.burst(x, kind);
     const scale = Math.min(w, h);
     if (!(reduced && reduced.matches)) flashes.push({ x, y, r: scale * 0.35, t: 0, life: 0.35, a: 0.6 });
     if (kind === 'logo') {
@@ -293,5 +425,5 @@
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); launch(); }
   });
   addEventListener('resize', fit);
-  window.CardFireworks = { launch, plan, burst, trail };
+  window.CardFireworks = { launch, plan, burst, trail, sound: { launch: Sfx.launch, fizz: Sfx.fizz } };
 })();

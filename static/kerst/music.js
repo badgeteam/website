@@ -1,7 +1,7 @@
 // Badge.Team Christmas card 2027: Jingle Bells, starting on the first interaction (so no
 // autoplay block). Both versions loop in step on one audio clock; when the moon turns into
 // a disco ball the music crossfades to the disco version, and back when it is the moon again.
-// A button (or the M key) mutes it; the choice is remembered. Built by gen_card.py from
+// A button (or the M key) mutes it and the sound effects; the choice is remembered. Built by gen_card.py from
 // src/music.js.
 (() => {
   'use strict';
@@ -11,11 +11,13 @@
 
   const TRACKS = {"normal": {"ogg": "music/jingle_bells_normal.ogg", "mp3": "music/jingle_bells_normal.mp3"}, "disco": {"ogg": "music/jingle_bells_disco.ogg", "mp3": "music/jingle_bells_disco.mp3"}};            // { normal: {ogg, mp3}, disco: {ogg, mp3} }
   const VOLUME = 0.55;
+  const SFX_VOLUME = 0.8;               // fireworks and other effects (fireworks.js)
   const FADE_IN = 1.5, CROSSFADE = 1.2; // seconds
   const STORE = 'card-music-muted';
 
   const ogg = new Audio().canPlayType('audio/ogg; codecs="vorbis"') !== '';
   let ctx = null, master = null, gains = null, started = false, disco = false;
+  let sfx = null;                       // effects bus: gain -> compressor -> speakers
   let buffers = null, loading = null;
   let muted = false;
   try { muted = localStorage.getItem(STORE) === '1'; } catch (e) { /* no storage */ }
@@ -82,6 +84,12 @@
   function wake() {
     if (!ctx) {
       ctx = new AC();
+      const comp = ctx.createDynamicsCompressor();
+      comp.threshold.value = -14;
+      comp.ratio.value = 6;
+      sfx = ctx.createGain();
+      sfx.gain.value = muted ? 0 : SFX_VOLUME;
+      sfx.connect(comp).connect(ctx.destination);
       load().then(begin).catch(() => {});
     }
     if (ctx.state === 'suspended' && !document.hidden) ctx.resume();
@@ -104,11 +112,40 @@
     try { localStorage.setItem(STORE, m ? '1' : '0'); } catch (e) { /* no storage */ }
     if (button) {
       button.setAttribute('aria-pressed', String(m));
-      button.setAttribute('aria-label', m ? 'Play music' : 'Mute music');
+      button.setAttribute('aria-label', m ? 'Turn sound on' : 'Mute sound');
       button.classList.toggle('is-muted', m);
     }
     if (master) ramp(master.gain, m ? 0 : VOLUME, 0.4);
+    if (sfx) ramp(sfx.gain, m ? 0 : SFX_VOLUME, 0.2);
   }
+
+  // for sound effects: the audio context once sound is allowed, and the bus to play into
+  let noiseBuf = null;
+  window.CardAudio = {
+    get context() { return ctx && ctx.state === 'running' ? ctx : null; },
+    get out() { return sfx; },
+    get muted() { return muted; },
+    // two seconds of white noise to play from (loop it, start at a random offset)
+    noise() {
+      if (!noiseBuf) {
+        const n = ctx.sampleRate * 2;
+        noiseBuf = ctx.createBuffer(1, n, ctx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      }
+      return noiseBuf;
+    },
+    // a gain to play into, panned left/right by a screen x
+    voice(x) {
+      const g = ctx.createGain();
+      if (ctx.createStereoPanner) {
+        const p = ctx.createStereoPanner();
+        p.pan.value = Math.max(-0.8, Math.min(0.8, (x / Math.max(1, document.documentElement.clientWidth)) * 2 - 1));
+        g.connect(p).connect(sfx);
+      } else g.connect(sfx);
+      return g;
+    },
+  };
   if (button) {
     button.addEventListener('click', () => setMuted(!muted));
     setMuted(muted);
