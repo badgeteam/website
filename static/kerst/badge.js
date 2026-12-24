@@ -15,12 +15,39 @@
   const REDUCED_MOTION_FPS = 3;      // same cap as the badge tool's preview
   const FLASH_STEP = 0.1, FLASH_MAX_CHANGES = 6;   // WCAG 2.3.1, as in the tool
 
-  // LED elements to drive: the badge on the tree, plus the zoomed copy while it is open
+  // The white LEDs are drawn as one path per brightness level instead of one element each:
+  // a frame then changes a few dozen elements instead of hundreds, and every changed element
+  // makes the browser restyle and repaint. (The colour LEDs all change colour every frame,
+  // so they stay one element each.)
+  const LEVELS = 64;                 // brightness steps for the white LEDs: finer than the eye sees
+  const SVG_NS_LED = 'http://www.w3.org/2000/svg';
+  let whiteLeds = null;              // [frame index, path segment]
+
+  // once, on the badge in the card: read the LED geometry and swap the elements for the paths
+  function buildPaths() {
+    const n = (el, a) => Number(el.getAttribute(a));
+    const whites = [...lit.querySelectorAll('[data-i]')];
+    whiteLeds = whites.map((el) => {
+      const x = n(el, 'cx'), y = n(el, 'cy'), r = n(el, 'r');
+      return [Number(el.dataset.i), `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0 ${-2 * r} 0Z`];
+    });
+    const white = whites.length ? whites[0].parentNode : lit;
+    for (const el of whites) el.remove();
+    for (let k = 1; k <= LEVELS; k++) {
+      const path = document.createElementNS(SVG_NS_LED, 'path');
+      path.setAttribute('data-level', k);
+      path.setAttribute('opacity', (k / LEVELS).toFixed(3));
+      white.appendChild(path);
+    }
+  }
+
+  // the paths to drive in one copy of the badge (the card's, or the zoomed one)
   const ledsIn = (node) => ({
-    white: [...node.querySelectorAll('[data-i]')].map((el) => [el, Number(el.dataset.i)]),
-    rgb: [...node.querySelectorAll('[data-rgb]')].map((el) => [el, ...el.dataset.rgb.split(',').map(Number)]),
+    levels: [...node.querySelectorAll('[data-level]')].map((el) => ({ el, d: el.getAttribute('d') || '' })),
+    rgb: [...node.querySelectorAll('[data-rgb]')].map((el) => ({ el, idx: el.dataset.rgb.split(',').map(Number),
+      fill: el.getAttribute('fill'), on: el.getAttribute('opacity') !== '0' })),
   });
-  const targets = new Set([ledsIn(lit)]);
+  let targets = new Set();
   let current = null;   // the frame on show
   const reduced = window.matchMedia ? window.matchMedia('(prefers-reduced-motion: reduce)') : null;
 
@@ -50,12 +77,22 @@
     return false;
   }
 
+  const setD = (slot, d) => { if (slot.d !== d) { slot.d = d; slot.el.setAttribute('d', d); } };
+
   function showIn(t, fr) {
-    for (const [el, i] of t.white) el.setAttribute('opacity', (fr[i] / 255).toFixed(3));
-    for (const [el, r, g, b] of t.rgb) {
-      const R = fr[r], G = fr[g], B = fr[b];
-      el.setAttribute('fill', `rgb(${R},${G},${B})`);
-      el.setAttribute('opacity', R || G || B ? '1' : '0');
+    const byLevel = new Array(LEVELS + 1).fill('');
+    for (const [i, seg] of whiteLeds) {
+      const k = Math.round((fr[i] / 255) * LEVELS);
+      if (k) byLevel[k] += seg;
+    }
+    t.levels.forEach((slot, j) => setD(slot, byLevel[j + 1]));
+
+    for (const led of t.rgb) {
+      const R = fr[led.idx[0]], G = fr[led.idx[1]], B = fr[led.idx[2]];
+      const on = !!(R || G || B);
+      if (on !== led.on) { led.on = on; led.el.setAttribute('opacity', on ? '1' : '0'); }
+      const fill = `rgb(${R},${G},${B})`;
+      if (on && fill !== led.fill) { led.fill = fill; led.el.setAttribute('fill', fill); }
     }
   }
   function show(fr) {
@@ -67,9 +104,14 @@
     const frames = pattern.frames.map((fr) => fr.map((v) => Math.max(0, Math.min(255, Number(v) | 0))));
     const baseFps = Number(pattern.fps) > 0 ? Number(pattern.fps) : 4;
     const fps = () => (reduced && reduced.matches ? Math.min(REDUCED_MOTION_FPS, baseFps) : baseFps);
+    buildPaths();
+    targets = new Set([ledsIn(lit)]);
     show(frames[0]);
     if (frames.length < 2 || flashesFast(frames, fps())) return;   // hold a still frame
     let index = 0, last = performance.now();
+    // Wake up only when the next frame is due: a loop on every animation frame would make the
+    // browser recompute the page 60 times a second. requestAnimationFrame keeps the change in
+    // step with painting, and pauses playback in background tabs.
     const tick = (now) => {
       const step = 1000 / fps();
       if (now - last >= step) {
@@ -78,7 +120,7 @@
         last = now - ((now - last) % step);
         show(frames[index]);
       }
-      requestAnimationFrame(tick);
+      setTimeout(() => requestAnimationFrame(tick), Math.max(0, last + step - performance.now() - 4));
     };
     requestAnimationFrame(tick);
   }

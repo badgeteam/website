@@ -65,6 +65,24 @@ html.moon-grab, html.moon-grab * { cursor: grabbing !important; user-select: non
 
 /* ---- the sky behind the card: sleigh, pines, fireworks --------------- */
 .sky-layer { position: fixed; inset: 0; z-index: 0; pointer-events: none; }
+/* the twinkling stars of the scene (see card_background.svg in gen_card.py): tiled and scaled
+   exactly like the body background, over the sky part of the card only; only their opacity
+   changes, which the compositor animates */
+.sky-stars {
+  position: fixed; left: 0; z-index: 0;
+  top: calc((var(--vh) - var(--card-h)) / 2);
+  width: 100%; height: calc(var(--card-h) * 1124 / 1500);
+  pointer-events: none;
+  background-repeat: repeat-x;
+  background-position: center top;
+  background-size: auto var(--card-h);
+  animation: twinkle 4s ease-in-out infinite alternate;
+  will-change: opacity;
+}
+@keyframes twinkle { from { opacity: 1; } to { opacity: .4; } }
+.sky-stars.tw0 { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%221080%22%20height=%221500%22%20viewBox=%220%200%201080%201500%22%3E%3CclipPath%20id=%22s%22%3E%3Cpath%20d=%22M-200,-3000%20H1280%20V1124%20H1080%20C1025,1124%201005,1078%20945,1078%20C820,1078%20640,1096%20450,1108%20C300,1116%20150,1124%200,1124%20H-200%20Z%22/%3E%3C/clipPath%3E%3Cg%20fill=%22%23fff%22%20clip-path=%22url(%23s)%22%3E%3Ccircle%20cx=%22557.5%22%20cy=%225.5%22%20r=%221.8%22%20fill-opacity=%220.81%22/%3E%3Ccircle%20cx=%22905.5%22%20cy=%2210.5%22%20r=%221%22%20fill-opacity=%220.78%22/%3E%3Ccircle%20cx=%22862.3%22%20cy=%2240%22%20r=%221.35%22%20fill-opacity=%220.96%22/%3E%3Ccircle%20cx=%22170.3%22%20cy=%22303%22%20r=%221.35%22%20fill-opacity=%220.9%22/%3E%3Ccircle%20cx=%22983%22%20cy=%22336%22%20r=%221%22%20fill-opacity=%220.7%22/%3E%3Ccircle%20cx=%22515.9%22%20cy=%22411.8%22%20r=%221.44%22%20fill-opacity=%220.87%22/%3E%3Ccircle%20cx=%22563.1%22%20cy=%22411.8%22%20r=%221.44%22%20fill-opacity=%220.87%22/%3E%3Ccircle%20cx=%22595.9%22%20cy=%22438%22%20r=%223.33%22%20fill-opacity=%220.99%22/%3E%3Ccircle%20cx=%22448.3%22%20cy=%22452.1%22%20r=%223.33%22%20fill-opacity=%220.8%22/%3E%3Ccircle%20cx=%22374.3%22%20cy=%22522.4%22%20r=%222.97%22%20fill-opacity=%220.95%22/%3E%3Ccircle%20cx=%22628.8%22%20cy=%22525.4%22%20r=%221.89%22%20fill-opacity=%220.93%22/%3E%3Ccircle%20cx=%22434.4%22%20cy=%22532.8%22%20r=%222.97%22%20fill-opacity=%220.77%22/%3E%3Ccircle%20cx=%22616.5%22%20cy=%22559.2%22%20r=%223.06%22%20fill-opacity=%220.72%22/%3E%3Ccircle%20cx=%22518%22%20cy=%22568%22%20r=%221%22%20fill-opacity=%220.7%22/%3E%3Ccircle%20cx=%22522%22%20cy=%22569%22%20r=%221%22%20fill-opacity=%220.7%22/%3E%3Ccircle%20cx=%221020.6%22%20cy=%22590.9%22%20r=%222.07%22%20fill-opacity=%220.97%22/%3E%3Ccircle%20cx=%22748%22%20cy=%22597%22%20r=%222.34%22%20fill-opacity=%220.81%22/%3E%3Ccircle%20cx=%22350%22%20cy=%22684.5%22%20r=%222.97%22%20fill-opacity=%220.87%22/%3E%3Ccircle%20cx=%22308%22%20cy=%22692%22%20r=%221.53%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%22663.9%22%20cy=%22708.8%22%20r=%221.8%22%20fill-opacity=%220.72%22/%3E%3Ccircle%20cx=%22788.5%22%20cy=%22708.5%22%20r=%221%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%2260.8%22%20cy=%22716.8%22%20r=%221.26%22%20fill-opacity=%220.73%22/%3E%3Ccircle%20cx=%22763.7%22%20cy=%22800.7%22%20r=%221%22%20fill-opacity=%220.7%22/%3E%3Ccircle%20cx=%2295.5%22%20cy=%22828.5%22%20r=%221.8%22%20fill-opacity=%220.97%22/%3E%3Ccircle%20cx=%22621%22%20cy=%22846%22%20r=%221%22%20fill-opacity=%220.71%22/%3E%3Ccircle%20cx=%22750.7%22%20cy=%22849.5%22%20r=%221.89%22%20fill-opacity=%220.94%22/%3E%3Ccircle%20cx=%221057%22%20cy=%22858%22%20r=%221.53%22%20fill-opacity=%220.95%22/%3E%3Ccircle%20cx=%22329.2%22%20cy=%22865.2%22%20r=%223.6%22%20fill-opacity=%220.74%22/%3E%3Ccircle%20cx=%22656.5%22%20cy=%22868.5%22%20r=%221%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%22745.1%22%20cy=%22873.4%22%20r=%222.61%22%20fill-opacity=%220.72%22/%3E%3Ccircle%20cx=%22911%22%20cy=%22906%22%20r=%223.42%22%20fill-opacity=%220.84%22/%3E%3Ccircle%20cx=%22170.5%22%20cy=%22940.5%22%20r=%221%22%20fill-opacity=%220.99%22/%3E%3Ccircle%20cx=%22943.5%22%20cy=%221030.5%22%20r=%221%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%225.3%22%20cy=%221182.6%22%20r=%223.78%22%20fill-opacity=%220.93%22/%3E%3C/g%3E%3C/svg%3E"); animation-duration: 3.2s; animation-delay: -2.8s; }
+.sky-stars.tw1 { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%221080%22%20height=%221500%22%20viewBox=%220%200%201080%201500%22%3E%3CclipPath%20id=%22s%22%3E%3Cpath%20d=%22M-200,-3000%20H1280%20V1124%20H1080%20C1025,1124%201005,1078%20945,1078%20C820,1078%20640,1096%20450,1108%20C300,1116%20150,1124%200,1124%20H-200%20Z%22/%3E%3C/clipPath%3E%3Cg%20fill=%22%23fff%22%20clip-path=%22url(%23s)%22%3E%3Ccircle%20cx=%221003%22%20cy=%228%22%20r=%221.53%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%221068.5%22%20cy=%2227%22%20r=%221.26%22%20fill-opacity=%220.73%22/%3E%3Ccircle%20cx=%227%22%20cy=%2276%22%20r=%221%22%20fill-opacity=%220.86%22/%3E%3Ccircle%20cx=%22218%22%20cy=%2285%22%20r=%221%22%20fill-opacity=%220.79%22/%3E%3Ccircle%20cx=%2223.5%22%20cy=%22310.5%22%20r=%221%22%20fill-opacity=%220.9%22/%3E%3Ccircle%20cx=%2298.1%22%20cy=%22318.6%22%20r=%221.71%22%20fill-opacity=%220.93%22/%3E%3Ccircle%20cx=%22685.5%22%20cy=%22338.5%22%20r=%221%22%20fill-opacity=%220.81%22/%3E%3Ccircle%20cx=%221023.5%22%20cy=%22387.5%22%20r=%221%22%20fill-opacity=%220.92%22/%3E%3Ccircle%20cx=%22956%22%20cy=%22388%22%20r=%221%22%20fill-opacity=%220.82%22/%3E%3Ccircle%20cx=%22131.9%22%20cy=%22422.1%22%20r=%221.44%22%20fill-opacity=%220.95%22/%3E%3Ccircle%20cx=%22189.5%22%20cy=%22433.3%22%20r=%221.89%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%22669.5%22%20cy=%22439.5%22%20r=%221%22%20fill-opacity=%220.75%22/%3E%3Ccircle%20cx=%22751.3%22%20cy=%22440%22%20r=%221.35%22%20fill-opacity=%220.75%22/%3E%3Ccircle%20cx=%22982.9%22%20cy=%22449.5%22%20r=%221.98%22%20fill-opacity=%220.85%22/%3E%3Ccircle%20cx=%22336%22%20cy=%22457%22%20r=%221%22%20fill-opacity=%220.83%22/%3E%3Ccircle%20cx=%22583%22%20cy=%22460%22%20r=%221.53%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%22682.3%22%20cy=%22480%22%20r=%221.35%22%20fill-opacity=%220.83%22/%3E%3Ccircle%20cx=%22477.5%22%20cy=%22532.5%22%20r=%221%22%20fill-opacity=%220.95%22/%3E%3Ccircle%20cx=%2273.5%22%20cy=%22536.5%22%20r=%221%22%20fill-opacity=%220.79%22/%3E%3Ccircle%20cx=%22569.5%22%20cy=%22544.5%22%20r=%221%22%20fill-opacity=%220.71%22/%3E%3Ccircle%20cx=%22218.2%22%20cy=%22561%22%20r=%221%22%20fill-opacity=%220.75%22/%3E%3Ccircle%20cx=%22261.1%22%20cy=%22566.7%22%20r=%222.16%22%20fill-opacity=%220.81%22/%3E%3Ccircle%20cx=%22518%22%20cy=%22566%22%20r=%221%22%20fill-opacity=%220.7%22/%3E%3Ccircle%20cx=%22570.4%22%20cy=%22571%22%20r=%223.51%22%20fill-opacity=%220.71%22/%3E%3Ccircle%20cx=%22162%22%20cy=%22677%22%20r=%221.53%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%22955.5%22%20cy=%22683.5%22%20r=%221%22%20fill-opacity=%220.89%22/%3E%3Ccircle%20cx=%22107.9%22%20cy=%22717.9%22%20r=%222.34%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%2275.5%22%20cy=%22849.5%22%20r=%221%22%20fill-opacity=%220.7%22/%3E%3Ccircle%20cx=%22414.5%22%20cy=%22860%22%20r=%224.41%22%20fill-opacity=%220.94%22/%3E%3Ccircle%20cx=%22733%22%20cy=%22876%22%20r=%221%22%20fill-opacity=%220.7%22/%3E%3Ccircle%20cx=%22383.1%22%20cy=%22881.2%22%20r=%223.6%22%20fill-opacity=%220.73%22/%3E%3Ccircle%20cx=%22688.8%22%20cy=%22888.6%22%20r=%221.17%22%20fill-opacity=%220.72%22/%3E%3Ccircle%20cx=%22886.9%22%20cy=%22889.5%22%20r=%221.98%22%20fill-opacity=%220.85%22/%3E%3Ccircle%20cx=%22680.6%22%20cy=%22890%22%20r=%222.34%22%20fill-opacity=%220.72%22/%3E%3Ccircle%20cx=%2264.6%22%20cy=%22905.5%22%20r=%224.14%22%20fill-opacity=%220.96%22/%3E%3Ccircle%20cx=%221063.9%22%20cy=%22905.1%22%20r=%221.44%22%20fill-opacity=%220.91%22/%3E%3Ccircle%20cx=%22122%22%20cy=%22928%22%20r=%221.53%22%20fill-opacity=%220.93%22/%3E%3Ccircle%20cx=%22999.5%22%20cy=%221007.5%22%20r=%221%22%20fill-opacity=%220.77%22/%3E%3Ccircle%20cx=%22152.5%22%20cy=%221024.5%22%20r=%221%22%20fill-opacity=%220.84%22/%3E%3C/g%3E%3C/svg%3E"); animation-duration: 2.9s; animation-delay: -1.9s; }
+.sky-stars.tw2 { background-image: url("data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20width=%221080%22%20height=%221500%22%20viewBox=%220%200%201080%201500%22%3E%3CclipPath%20id=%22s%22%3E%3Cpath%20d=%22M-200,-3000%20H1280%20V1124%20H1080%20C1025,1124%201005,1078%20945,1078%20C820,1078%20640,1096%20450,1108%20C300,1116%20150,1124%200,1124%20H-200%20Z%22/%3E%3C/clipPath%3E%3Cg%20fill=%22%23fff%22%20clip-path=%22url(%23s)%22%3E%3Ccircle%20cx=%22652.9%22%20cy=%2236.1%22%20r=%221.44%22%20fill-opacity=%220.78%22/%3E%3Ccircle%20cx=%2223.9%22%20cy=%22143.1%22%20r=%221.44%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%221051%22%20cy=%22253.7%22%20r=%221.35%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%22142%22%20cy=%22305.2%22%20r=%221.62%22%20fill-opacity=%220.77%22/%3E%3Ccircle%20cx=%2268.9%22%20cy=%22312.4%22%20r=%223.87%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%2288.5%22%20cy=%22369.9%22%20r=%221.98%22%20fill-opacity=%220.74%22/%3E%3Ccircle%20cx=%22515%22%20cy=%22408%22%20r=%221%22%20fill-opacity=%220.9%22/%3E%3Ccircle%20cx=%22832.3%22%20cy=%22416.6%22%20r=%224.5%22%20fill-opacity=%220.88%22/%3E%3Ccircle%20cx=%22384.1%22%20cy=%22474.7%22%20r=%223.15%22%20fill-opacity=%220.9%22/%3E%3Ccircle%20cx=%2283.9%22%20cy=%22488.9%22%20r=%221.44%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%22815%22%20cy=%22554.5%22%20r=%221%22%20fill-opacity=%220.71%22/%3E%3Ccircle%20cx=%22522%22%20cy=%22567%22%20r=%221%22%20fill-opacity=%220.68%22/%3E%3Ccircle%20cx=%22710%22%20cy=%22577%22%20r=%221%22%20fill-opacity=%220.87%22/%3E%3Ccircle%20cx=%2279.4%22%20cy=%22625.9%22%20r=%224.41%22%20fill-opacity=%220.8%22/%3E%3Ccircle%20cx=%22568.6%22%20cy=%22649%22%20r=%222.7%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%22712%22%20cy=%22648.5%22%20r=%221.26%22%20fill-opacity=%220.68%22/%3E%3Ccircle%20cx=%22129.9%22%20cy=%22673%22%20r=%223.87%22%20fill-opacity=%220.89%22/%3E%3Ccircle%20cx=%22323%22%20cy=%22671%22%20r=%221%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%2275.3%22%20cy=%22720.7%22%20r=%221%22%20fill-opacity=%220.69%22/%3E%3Ccircle%20cx=%22617%22%20cy=%22722%22%20r=%221%22%20fill-opacity=%220.68%22/%3E%3Ccircle%20cx=%22515.3%22%20cy=%22726.7%22%20r=%223.51%22%20fill-opacity=%220.75%22/%3E%3Ccircle%20cx=%2244.8%22%20cy=%22798.6%22%20r=%224.14%22%20fill-opacity=%220.82%22/%3E%3Ccircle%20cx=%22862.5%22%20cy=%22817.5%22%20r=%222.07%22%20fill-opacity=%221%22/%3E%3Ccircle%20cx=%22607%22%20cy=%22841%22%20r=%221.53%22%20fill-opacity=%220.83%22/%3E%3Ccircle%20cx=%22565.6%22%20cy=%22845%22%20r=%223.24%22%20fill-opacity=%220.9%22/%3E%3Ccircle%20cx=%22384.1%22%20cy=%22851.1%22%20r=%223.15%22%20fill-opacity=%220.82%22/%3E%3Ccircle%20cx=%22736%22%20cy=%22875%22%20r=%221%22%20fill-opacity=%220.68%22/%3E%3Ccircle%20cx=%22736%22%20cy=%22877%22%20r=%221%22%20fill-opacity=%220.7%22/%3E%3Ccircle%20cx=%22733%22%20cy=%22878%22%20r=%221%22%20fill-opacity=%220.68%22/%3E%3Ccircle%20cx=%22694%22%20cy=%22888%22%20r=%221%22%20fill-opacity=%220.69%22/%3E%3Ccircle%20cx=%221033.5%22%20cy=%221117.1%22%20r=%224.32%22%20fill-opacity=%220.95%22/%3E%3C/g%3E%3C/svg%3E"); animation-duration: 4.3s; animation-delay: -5.4s; }
 .sky-layer > svg, .sky-layer > canvas, .sky-layer > .snow-badges { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* the card only takes the pointer where it paints, so the pines behind it can be clicked */
 .card { pointer-events: none; }
@@ -87,6 +105,8 @@ html.moon-grab, html.moon-grab * { cursor: grabbing !important; user-select: non
 @keyframes sleigh-bob { from { transform: translateY(-2px); } to { transform: translateY(3px); } }
 /* hit by the moon: the reindeer stop galloping as it all tumbles away */
 .sleigh.crashed .leg, .sleigh.crashed .deer-bob { animation-play-state: paused; }
+/* between passes the sleigh is hidden: no galloping then, which would keep the browser busy */
+.sleigh-fly[visibility="hidden"] .leg, .sleigh-fly[visibility="hidden"] .deer-bob { animation: none; }
 
 /* ---- corner buttons: full screen (fullscreen.js) and sound (music.js) ---- */
 .corner-button {
@@ -261,47 +281,43 @@ html.pine-hover, html.pine-hover body { cursor: pointer; }
 .badge-open .moon { z-index: 0; }
 
 /* ---- twinkling lights ------------------------------------------------ */
-.light .glow,
-.light .core {
-  animation: var(--dur, 2.4s) ease-in-out var(--delay, 0s) infinite;
+/* Each bulb: a dim copy (glow .1, core .45) under .bright (glow .95, core 1), which fades out
+   and back: the same light levels as fading glow and core apart, with one animation. */
+@media (prefers-reduced-motion: no-preference) {
+  .light .low-glow { opacity: .1; }
+  .light .low-core { opacity: .45; }
+  .light .bright .glow { opacity: .95; }
+  .light .bright { animation: light-twinkle var(--dur, 2.4s) ease-in-out var(--delay, 0s) infinite; }
+  /* the bulbs that are dim on the printed card start their cycle dimmed */
+  .light.dim .bright { animation-direction: reverse; }
 }
-.light .glow { animation-name: light-glow; }
-.light .core { animation-name: light-core; }
-/* the bulbs that are dim on the printed card start their cycle dimmed */
-.light.dim .glow,
-.light.dim .core { animation-direction: reverse; }
-
-@keyframes light-glow {
-  0%, 30%, 100% { opacity: .95; }
-  55% { opacity: .1; }
-}
-@keyframes light-core {
+@keyframes light-twinkle {
   0%, 30%, 100% { opacity: 1; }
-  55% { opacity: .45; }
+  55% { opacity: 0; }
 }
 
 /* per-light timing so they twinkle out of step */
-#light-1-1 { --dur: 2.79s; --delay: -0.33s; }
-#light-1-2 { --dur: 1.76s; --delay: -1.69s; }
-#light-1-3 { --dur: 1.85s; --delay: -0.87s; }
-#light-2-1 { --dur: 2.93s; --delay: -0.46s; }
-#light-2-2 { --dur: 2.05s; --delay: -2.06s; }
-#light-2-3 { --dur: 2.09s; --delay: -1.21s; }
-#light-2-4 { --dur: 3.28s; --delay: -1.80s; }
-#light-2-5 { --dur: 3.12s; --delay: -1.77s; }
-#light-3-1 { --dur: 1.65s; --delay: -0.67s; }
-#light-3-2 { --dur: 1.85s; --delay: -2.77s; }
-#light-3-3 { --dur: 2.12s; --delay: -0.58s; }
-#light-3-4 { --dur: 2.31s; --delay: -1.03s; }
-#light-3-5 { --dur: 2.06s; --delay: -2.92s; }
-#light-3-6 { --dur: 1.95s; --delay: -1.32s; }
-#light-4-1 { --dur: 2.83s; --delay: -2.79s; }
-#light-4-2 { --dur: 1.95s; --delay: -0.35s; }
-#light-4-3 { --dur: 2.01s; --delay: -1.40s; }
-#light-4-4 { --dur: 1.63s; --delay: -0.14s; }
-#light-4-5 { --dur: 2.94s; --delay: -0.04s; }
+#light-1-1 { --dur: 2.47s; --delay: -2.67s; }
+#light-1-2 { --dur: 3.35s; --delay: -2.27s; }
+#light-1-3 { --dur: 2.60s; --delay: -0.73s; }
+#light-2-1 { --dur: 2.94s; --delay: -2.25s; }
+#light-2-2 { --dur: 1.77s; --delay: -0.31s; }
+#light-2-3 { --dur: 2.49s; --delay: -0.47s; }
+#light-2-4 { --dur: 2.06s; --delay: -2.52s; }
+#light-2-5 { --dur: 1.84s; --delay: -0.86s; }
+#light-3-1 { --dur: 2.69s; --delay: -0.92s; }
+#light-3-2 { --dur: 2.24s; --delay: -3.17s; }
+#light-3-3 { --dur: 2.55s; --delay: -2.87s; }
+#light-3-4 { --dur: 2.54s; --delay: -0.09s; }
+#light-3-5 { --dur: 1.96s; --delay: -0.47s; }
+#light-3-6 { --dur: 3.07s; --delay: -0.99s; }
+#light-4-1 { --dur: 1.91s; --delay: -1.34s; }
+#light-4-2 { --dur: 2.15s; --delay: -0.88s; }
+#light-4-3 { --dur: 3.15s; --delay: -0.66s; }
+#light-4-4 { --dur: 2.30s; --delay: -2.33s; }
+#light-4-5 { --dur: 3.08s; --delay: -0.65s; }
 
 @media (prefers-reduced-motion: reduce) {
-  .light .glow, .light .core { animation: none; }
+  .sky-stars { animation: none; will-change: auto; }
   .badge-zoom, .badge-backdrop { transition: none; }
 }
