@@ -1,5 +1,6 @@
 // Badge.Team Christmas card 2027: the tree bends (and creaks) when the moon hits or pushes
-// it, and snow falls off its branches in bits, with a soft rush. moon.js calls window.CardTree.moon().
+// it, and snow falls off its branches in bits, with a soft rush. moon.js calls window.CardTree.moon();
+// window.CardTree.shake() (a shaken phone, eggs.js) sways it and adds a snow-globe flurry.
 // Built by gen_card.py from src/tree.js. Everything here is in card (viewBox) units.
 (() => {
   'use strict';
@@ -216,7 +217,16 @@
 
     for (let i = flakes.length - 1; i >= 0; i--) {
       const fl = flakes[i];
-      if (!fl.landed) {
+      if (!fl.landed && fl.drift) {
+        // flurry snow: drifts down at its own slow speed, swaying
+        fl.vy += (fl.drift - fl.vy) * Math.min(1, 2 * dt);
+        fl.vx *= 1 - 1.5 * dt;
+        fl.x += (fl.vx + Math.sin(now / 700 + fl.phase) * 28) * dt;
+        fl.y += fl.vy * dt;
+        if (fl.y >= fl.ground) { fl.y = fl.ground; fl.landed = now; }
+        fl.el.setAttribute('cx', fl.x.toFixed(1));
+        fl.el.setAttribute('cy', fl.y.toFixed(1));
+      } else if (!fl.landed) {
         fl.vy += GRAVITY * dt;
         fl.vx *= 1 - AIR * dt;
         fl.x += fl.vx * dt;
@@ -283,5 +293,30 @@
     return true;
   }
 
-  window.CardTree = { moon };
+  // shaken like a snow globe: the tree sways, loses snow, and snow whirls down over the card
+  const FLURRY = 140;
+  function shake(strength = 1) {
+    strength = Math.max(0.2, Math.min(1.5, strength));
+    bendV += (Math.random() < 0.5 ? -1 : 1) * (350 + 450 * strength);
+    for (const p of pieces) if (!p.down && Math.random() < 0.35 * strength) drop(p, 0, 0);
+    const b = card.getBoundingClientRect(), k = b.height / CARD_H;
+    const left = -b.left / k, width = innerWidth / k;   // the whole width of the screen, in card units
+    const n = Math.round(FLURRY * Math.min(1, strength));
+    for (let j = 0; j < n && flakes.length < MAX_FLAKES; j++) {
+      const el = document.createElementNS(SVG_NS, 'circle');
+      const r = 2 + Math.random() * 3.5;
+      const x = left + Math.random() * width, y = -40 - Math.random() * 900;
+      el.setAttribute('r', r.toFixed(1));
+      el.setAttribute('cx', x.toFixed(1));
+      el.setAttribute('cy', y.toFixed(1));
+      fx.appendChild(el);
+      flakes.push({ el, x, y, vx: (Math.random() - 0.5) * 300 * strength, vy: 0,
+        drift: 140 + r * 30 + Math.random() * 60, phase: Math.random() * 7,
+        ground: GROUND_TOP + Math.random() * GROUND_DEPTH, landed: 0 });
+    }
+    creak(innerWidth / 2, Math.min(1, strength));
+    start();
+  }
+
+  window.CardTree = { moon, shake };
 })();

@@ -1,7 +1,8 @@
 // Badge.Team Christmas card 2027: Jingle Bells, starting on the first interaction (so no
 // autoplay block). Its versions loop in step on one audio clock and crossfade: the disco
-// version while the moon is a disco ball, the 8-bit version while a space invaders game is
-// on (invaders.js), and the normal version otherwise.
+// (nu-disco) version while the moon is a disco ball, the 8-bit version while a space invaders
+// game is on (invaders.js), the dance-pop version while the synthwave sky is up (stamp.js), and
+// the normal version otherwise (in that order: disco wins over the rest).
 // A button (or the M key) mutes it and the sound effects; the choice is remembered. Built by gen_card.py from
 // src/music.js.
 (() => {
@@ -12,21 +13,22 @@
   const AC = window.AudioContext || window.webkitAudioContext;
   if (!AC) { if (button) button.hidden = true; return; }
 
-  const TRACKS = {"normal": {"ogg": "music/jingle_bells_normal.ogg", "mp3": "music/jingle_bells_normal.mp3"}, "disco": {"ogg": "music/jingle_bells_disco.ogg", "mp3": "music/jingle_bells_disco.mp3"}, "8bit": {"ogg": "music/jingle_bells_8bit.ogg", "mp3": "music/jingle_bells_8bit.mp3"}};            // { normal: {ogg, mp3}, disco: {...}, '8bit': {...} }
-  const PRELOAD = ['normal', 'disco'];  // fetched after load; the 8-bit one when a game starts
+  const TRACKS = {"normal": {"ogg": "music/jingle_bells_normal.ogg", "mp3": "music/jingle_bells_normal.mp3"}, "disco": {"ogg": "music/jingle_bells_nudisco.ogg", "mp3": "music/jingle_bells_nudisco.mp3"}, "8bit": {"ogg": "music/jingle_bells_8bit.ogg", "mp3": "music/jingle_bells_8bit.mp3"}, "synthwave": {"ogg": "music/jingle_bells_dancepop.ogg", "mp3": "music/jingle_bells_dancepop.mp3"}};            // { normal: {ogg, mp3}, disco: {...}, '8bit': {...}, synthwave: {...} }
+  const PRELOAD = ['normal', 'disco'];  // fetched after load; the others the first time they are needed
   const VOLUME = 0.55;
   const SFX_VOLUME = 0.8;               // fireworks and other effects (fireworks.js)
   const FADE_IN = 1.5, CROSSFADE = 1.2; // seconds
   const STORE = 'card-music-muted';
 
   const ogg = new Audio().canPlayType('audio/ogg; codecs="vorbis"') !== '';
-  let ctx = null, master = null, started = false, disco = false, game = false;
+  let analyser = null;                  // the music's spectrum (CardAudio.analyser)
+  let ctx = null, master = null, started = false, disco = false, game = false, synth = false;
   const gains = {};                     // track -> its gain, once it is playing
   let loopStart = 0, loopLength = 0;    // when the loop started (audio clock), and its length
   let sfx = null;                       // effects bus: gain -> compressor -> speakers
   let paused = false;                   // the music held back (game over), effects still play
   let loading = null;
-  const lazy = {};                      // track -> promise of it playing (the 8-bit one)
+  const lazy = {};                      // track -> promise of it playing (those not preloaded)
   let muted = false;
   try { muted = localStorage.getItem(STORE) === '1'; } catch (e) { /* no storage */ }
 
@@ -53,7 +55,8 @@
   }
 
   // which version should be playing now
-  const target = () => (disco ? 'disco' : game && TRACKS['8bit'] ? '8bit' : 'normal');
+  const target = () => (disco ? 'disco' : game && TRACKS['8bit'] ? '8bit'
+    : synth && TRACKS.synthwave ? 'synthwave' : 'normal');
 
   // start one version looping, in step with the others (at the same point in the loop)
   function play(key, buffer, at) {
@@ -73,12 +76,12 @@
   function mix(seconds = CROSSFADE) {
     const want = target();
     for (const [k, g] of Object.entries(gains)) ramp(g.gain, k === want ? 1 : 0, seconds);
-    // the 8-bit version is only fetched the first time a game starts
-    if (want === '8bit' && !gains['8bit'] && started && !lazy['8bit']) {
-      lazy['8bit'] = fetchTrack('8bit').then(decode).then((b) => {
-        play('8bit', b, ctx.currentTime + 0.05);
+    // the other versions are only fetched the first time they are wanted
+    if (!gains[want] && started && !lazy[want]) {
+      lazy[want] = fetchTrack(want).then(decode).then((b) => {
+        play(want, b, ctx.currentTime + 0.05);
         mix();
-      }).catch((e) => console.warn('music: no 8-bit version,', e.message));
+      }).catch((e) => console.warn(`music: no ${want} version,`, e.message));
     }
   }
 
@@ -95,11 +98,16 @@
     master = ctx.createGain();
     master.gain.value = 0;
     master.connect(ctx.destination);
+    // a tap on the music (not the effects), for the synthwave sky's mountains (stamp.js)
+    analyser = ctx.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.78;
+    master.connect(analyser);
     // all versions loop over the same length from the same start, so they stay in step
     loopLength = Math.min(...buffers.map((b) => b.duration));
     loopStart = ctx.currentTime + 0.1;
     PRELOAD.forEach((k, i) => play(k, buffers[i], loopStart));
-    // if a game is already on, the 8-bit version follows; muted music is held back
+    // if a game or the synthwave sky is already on, its version follows; muted music is held back
     if (!gains.normal || target() !== 'normal') mix(0.01);
     else gains.normal.gain.value = 1;
     if (!muted && !paused) ramp(master.gain, VOLUME, FADE_IN);
@@ -126,8 +134,10 @@
 
   function setDisco(on) { disco = on; if (started) mix(); }
   function setGame(on) { game = on; if (started) mix(); }
+  function setSynth(on) { synth = on; if (started) mix(); }
   document.addEventListener('card:disco', (e) => setDisco(!!e.detail.on));
   document.addEventListener('card:game', (e) => setGame(!!e.detail.on));
+  document.addEventListener('card:synthwave', (e) => setSynth(!!e.detail.on));
 
   function setMuted(m) {
     muted = m;
@@ -147,6 +157,8 @@
     get context() { return ctx && ctx.state === 'running' ? ctx : null; },
     get out() { return sfx; },
     get muted() { return muted; },
+    // the music as it plays (after the mute), or null before it has started
+    get analyser() { return analyser; },
     // two seconds of white noise to play from (loop it, start at a random offset)
     noise() {
       if (!noiseBuf) {
@@ -187,7 +199,7 @@
       if (started) mix(0.01);
       if (master && !muted) ramp(master.gain, VOLUME, fade);
     },
-    state: () => ({ context: ctx ? ctx.state : 'none', started, disco, game, muted, format: ogg ? 'ogg' : 'mp3',
+    state: () => ({ context: ctx ? ctx.state : 'none', started, disco, game, synth, muted, format: ogg ? 'ogg' : 'mp3',
       playing: target(), gains: Object.fromEntries(Object.entries(gains).map(([k, g]) => [k, +g.gain.value.toFixed(3)])),
       master: master ? +master.gain.value.toFixed(3) : null, loop: +loopLength.toFixed(3) }),
   };

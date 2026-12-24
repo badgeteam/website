@@ -2,6 +2,7 @@
 // It bends the tree and knocks snow off it (tree.js, window.CardTree) and burns out
 // the neon letters it hits (neon.js, window.CardNeon). Dragged back to its spot in the
 // sky and let go there, it snaps home and becomes a disco ball (disco.js, window.CardDisco).
+// Other things it can hit register with window.CardMoon.addCollider() (stamp.js).
 // Built by gen_card.py from src/moon.js.
 (() => {
   'use strict';
@@ -29,6 +30,9 @@
   let drag = null, running = false, last = 0;
   let suppressClick = false; // a grab must not also click what is under the moon
   let gone = false;          // popped out of existence (game over, invaders.js)
+  // more things to bounce off: fn(m) with m = {x, y, r, vx, vy, dt} in screen px, changed in place;
+  // returns false (not touching), 'bounce' (it moved the moon) or 'ground' (the moon rests on it)
+  const colliders = [];
 
   const W = () => root.clientWidth;
   const H = () => root.clientHeight;
@@ -71,6 +75,20 @@
     return true;
   }
 
+  // the registered colliders (not in invaders mode: like the tree, they let the moon through)
+  function hitOthers(dt) {
+    if (!colliders.length || (window.CardInvaders && window.CardInvaders.active)) return { hit: false, ground: false };
+    let hit = false, ground = false;
+    for (const fn of colliders) {
+      const m = { x, y, r, vx, vy, dt };
+      const res = fn(m);
+      if (!res) continue;
+      x = m.x; y = m.y; vx = m.vx; vy = m.vy;
+      if (res === 'ground') ground = true; else hit = true;
+    }
+    return { hit, ground };
+  }
+
   function step(now) {
     const dt = Math.min(0.032, (now - last) / 1000);
     last = now;
@@ -84,12 +102,16 @@
     if (x < r)      { blip(Math.abs(vx), 'side', 0); x = r;     vx =  Math.abs(vx) * BOUNCE; }
     if (x > right)  { blip(Math.abs(vx), 'side', W()); x = right; vx = -Math.abs(vx) * BOUNCE; }
     if (y < r)      { blip(Math.abs(vy), 'top', x); y = r;     vy =  Math.abs(vy) * BOUNCE; }
-    const hit = hitTree(dt, false);
-    const onGround = y >= floor;
-    if (onGround) {
+    let hit = hitTree(dt, false);
+    const others = hitOthers(dt);
+    hit = hit || others.hit;
+    const onGround = y >= floor || others.ground;
+    if (y >= floor) {
       y = floor;
       if (vy > 0) blip(vy, 'floor', x);
       vy = -Math.abs(vy) * BOUNCE;
+    }
+    if (onGround) {
       if (Math.abs(vy) < GRAVITY * H() * 0.06) vy = 0;   // settle instead of buzzing
       vx *= Math.pow(ROLL_DRAG, dt);
     }
@@ -106,6 +128,15 @@
   }
 
   // glide back into the sky, then party
+  function party() {
+    if (window.CardDisco) {
+      window.CardDisco.start({
+        where: () => ({ x, y, r }),
+        spin: (da) => { angle += da; draw(); },
+        fade: (o) => { moon.style.opacity = o >= 1 ? '' : String(o); },
+      });
+    }
+  }
   function snapHome() {
     const token = {}, fx = x, fy = y, t0 = performance.now();
     snapping = token;
@@ -120,13 +151,7 @@
       snapping = null;
       away = false;
       layout();
-      if (window.CardDisco) {
-        window.CardDisco.start({
-          where: () => ({ x, y, r }),
-          spin: (da) => { angle += da; draw(); },
-          fade: (o) => { moon.style.opacity = o >= 1 ? '' : String(o); },
-        });
-      }
+      party();
     };
     requestAnimationFrame(tick);
   }
@@ -258,6 +283,19 @@
     wake: start,
     vanish,
     restore,
+    addCollider: (fn) => { colliders.push(fn); },
+    // the secret word "disco" (badge.js): home to the sky, and party
+    disco() {
+      if (gone || drag) return;
+      if (free || snapping) snapHome(); else party();
+    },
+    // the phone was shaken (eggs.js): a moon lying about gets tossed up
+    shake(strength = 1) {
+      if (gone || drag || snapping || !free) return;
+      vx += (Math.random() - 0.5) * W() * 1.5 * strength;
+      vy -= H() * (0.8 + Math.random() * 0.8) * strength;
+      start();
+    },
     // where the moon is (screen px) and whether it is flying after a throw (sleigh.js,
     // invaders.js): only a thrown moon hits things, not one being held or hanging in the sky
     where: () => ({ x, y, r, vx, vy, thrown: free && !drag && !snapping && running }),

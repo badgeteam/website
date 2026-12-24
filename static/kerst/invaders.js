@@ -285,6 +285,7 @@
     setTimeout(() => pop.remove(), 1100);
   }
 
+  const DOUBLE_DROP = 0.15;      // the chance that a turn takes an invader down two rows
   const debris = [];
   function start() {
     if (!running) { running = true; last = performance.now(); requestAnimationFrame(step); }
@@ -308,9 +309,17 @@
         if (a.y >= a.targetY) { a.y = a.targetY; a.phase = 'march'; }
         a.nextStep = now + 60;
       } else {
-        // march side to side, a row lower at every turn, and quicker the lower it gets
-        a.x += a.dir * stepPx;
-        if (a.x <= a.left || a.x >= a.right) { a.dir *= -1; a.y += a.h * 0.6; }
+        // march side to side, a row lower at every turn (now and then two: the second row on
+        // the next step), and quicker the lower it gets
+        if (a.extraRow) { a.extraRow = false; a.y += a.h * 0.6; }
+        else {
+          a.x += a.dir * stepPx;
+          if (a.x <= a.left || a.x >= a.right) {
+            a.dir *= -1;
+            a.y += a.h * 0.6;
+            a.extraRow = Math.random() < DOUBLE_DROP;
+          }
+        }
         const low = Math.min(1, Math.max(0, a.y / ground));
         a.nextStep = now + a.type.step * (1 - 0.55 * low);
       }
